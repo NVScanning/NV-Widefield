@@ -83,6 +83,7 @@ def enable_sg386(sg, amp_dbm: float = -10.0, enable: bool = True):
 
     sg.write(f"AMPR {amp_dbm}")
     sg.write(f"ENBR {1 if enable else 0}")
+    sg.write("MODL 0")           # modulation disable
     # if enable:
     #     print("sg386 ON")
     # else:
