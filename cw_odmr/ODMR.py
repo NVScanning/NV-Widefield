@@ -66,7 +66,7 @@ def FM_modulation(sg, mod_rate, mod_dev):
     sg.write("TYPE 1")          # 1 = FM
     sg.write("MFNC 3")          # 3 = Sine
     sg.write(f"RATE {mod_rate}")  # Hz 
-    sg.write(f"FDEV {mod_dev}")  # f_0 +- delta
+    sg.write(f"FDEV {mod_dev}")  # Hz f_0 +- delta
     sg.write("MODL 1")           # modulation enable
 
 # ----------------------------
@@ -247,10 +247,10 @@ def main():
 
     params = {
         "LIA mode": mode,
-        "AM modulation frequency": mod_freq,
-        "AM modulation depth": mod_depth,
-        "FM modulation rate": mod_rate,
-        "FM modulation deviation": mod_dev,
+        "AM modulation frequency (Hz)": mod_freq,
+        "AM modulation depth (%)": mod_depth,
+        "FM modulation rate (Hz)": mod_rate,
+        "FM modulation deviation (Hz)": mod_dev,
         "n_iter": n_iter,
         "amp (dbm)": amp_dbm,
         "dwell (s)": dwell,
