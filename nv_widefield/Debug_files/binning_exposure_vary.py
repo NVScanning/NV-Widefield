@@ -214,13 +214,13 @@ def vary_exposure_time():
             "focus_point_centre_x": focus_point_centre_x,
             "focus_point_centre_y": focus_point_centre_y,
             "roi": roi,
-            "exposure_time": exposure_time,
+            "exposure_time (s)": exposure_time,
             "n_windows_per_point": n_windows_per_point,
             "n_iter": n_iter,
-            "amp_dbm": amp_dbm,
-            "dwell": dwell,
-            "f_center": f_center,
-            "span": span,
+            "amp (dbm)": amp_dbm,
+            "dwell (s)": dwell,
+            "f_center (Hz)": f_center,
+            "span (Hz)": span,
             "N": N
         }
         iFile.save_2D_odmr_snr_contrast(x_space, y_space, freqs, snrs, contrasts, counts_2D, **params)

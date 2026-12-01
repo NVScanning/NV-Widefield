@@ -23,12 +23,18 @@ def print_params(params):
     for key, value in params.items():
         if key == "f_center" or key == "span":
             print(f"{key}: {value/1e9} GHz")
+        if key == "f_center (Hz)" or key == "span (Hz)":
+            print(f"{key[0:-4]}: {value/1e9} GHz")
         elif key.endswith("dwell") or key.endswith("time"):
             print(f"{key}: {value*1000:.1f} ms")
+        elif key.endswith("dwell (s)") or key.endswith("time (s)"):
+            print(f"{key[0:-4]}: {value*1000:.1f} ms")
         elif "dbm" in key:
             print(f"{key}: {value} dBm")
         elif "binning" in key:
             print(f"{key}: {value}x{value}")
+        elif "%" in key:
+            print(f"{key}: {value:.1f}%")
         else:
             print(f"{key}: {value}")
     print("="*40)
