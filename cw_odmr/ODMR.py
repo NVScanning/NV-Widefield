@@ -11,15 +11,18 @@ from zhinst.toolkit import Session
 import sys
 sys.path.append(os.path.abspath(".."))
 from nv_setup import connection_setup as cs
+import nv_widefield.helper_classes.file_interface as iFile
 
 """
 ODMR (optically detected magnetic resonance) measurement file
 
-can use AM, FM modulation or LSR(idk what this is)
+can use AM, FM modulation or LSR(idk what this is, maybe laser)
 
 this is made to work with the lock-in amp (mfli)
 """
 
+
+# TODO: get the parameter saved in the ,npz file
 
 # ----------------------------
 # Connection helpers
@@ -39,11 +42,11 @@ def connect_mfli(host: str, device_id: str, demod_index: int = 0):
 # Sweep configuration
 # ----------------------------
 
-def calc_freq_range(f_center: float, span: float, n: int):
-    f_start = f_center - span / 2
-    f_end = f_center + span / 2
-    freqs = np.linspace(f_start, f_end, n)
-    return freqs, f_start, f_end
+# def calc_sweep_range(f_center: float, span: float, n: int):
+#     f_start = f_center - span / 2
+#     f_end = f_center + span / 2
+#     freqs = np.linspace(f_start, f_end, n)
+#     return f_start, f_end, freqs
 
 
 def compute_dwell_from_demod(demod, multiplier: float = 3.0):
@@ -115,40 +118,40 @@ def measure_odmr(
 # Savd data & plot graph
 # ----------------------------
 
-def save_data(mode, n_magnet, n_iter, amp_dbm, freqs, lia_signal):
-   
-    mode_name = mode.name
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    save_dir = os.path.join("ODMR", date_str, mode_name)
-    os.makedirs(save_dir, exist_ok=True)
-
-    if mode_name == 'LSR':
-        mod_freq = "Mf535"
-    elif mode_name == 'AM':
-        mod_freq = "Mf2k"
-    elif mode_name == 'FM':
-        mod_freq = "Mf5k_5M"
-    else:
-        raise ValueError(f"Unsupported mode: {mode_name}")
-
-    fname = (
-        f"odmr_{mode_name}_{timestamp}"
-        f"_P{amp_dbm}dBm"
-        f"_{mod_freq}"
-        f"_B{n_magnet}"
-        f"_iter{n_iter-1}.npz"
-    )
-    full_path = os.path.join(save_dir, fname)
-
-    print("Saving to:", full_path)
-
-    np.savez(
-        full_path,
-        freqs=freqs,
-        signal_raw=lia_signal
-    )
+# def save_data(mode, n_magnet, n_iter, amp_dbm, freqs, lia_signal):
+#
+#     mode_name = mode.name
+#     timestamp = datetime.now().strftime("%Y%m%d_%H%M")
+#
+#     date_str = datetime.now().strftime("%Y-%m-%d")
+#     save_dir = os.path.join("ODMR", date_str, mode_name)
+#     os.makedirs(save_dir, exist_ok=True)
+#
+#     if mode_name == 'LSR':
+#         mod_freq = "Mf535"
+#     elif mode_name == 'AM':
+#         mod_freq = "Mf2k"
+#     elif mode_name == 'FM':
+#         mod_freq = "Mf5k_5M"
+#     else:
+#         raise ValueError(f"Unsupported mode: {mode_name}")
+#
+#     fname = (
+#         f"odmr_{mode_name}_{timestamp}"
+#         f"_P{amp_dbm}dBm"
+#         f"_{mod_freq}"
+#         f"_B{n_magnet}"
+#         f"_iter{n_iter-1}.npz"
+#     )
+#     full_path = os.path.join(save_dir, fname)
+#
+#     print("Saving to:", full_path)
+#
+#     np.savez(
+#         full_path,
+#         freqs=freqs,
+#         signal_raw=lia_signal
+#     )
 
 
 def plot_odmr(freqs: np.ndarray, R: np.ndarray):
@@ -187,32 +190,30 @@ def main():
     # RF power
     amp_dbm = -10.0
     # num of averaging
-    n_iter = 5 # used to be 20
+    n_iter = 100 # used to be 20
     
         # Mode 
     # --------------------------------------------------------------------------------------------
     # LSR, AM, FM
     # --------------------------------------------------------------------------------------------
 
-    # mode = ODMRMode.FM, ODMRMode.AM , ODMRMode.LSR
+    mode = ODMRMode.AM # ODMRMode.FM, ODMRMode.AM , ODMRMode.LSR
     # ^ choose one of the above, note: idk abt LSR, but it seems to be an option?
 
-    #mode = ODMRMode.AM
     #AM modulation param
-    mod_freq   = 20e3 ##2e3  # TODO: why is the comment saying 2e3 not 2e4?
-    mod_depth  = 500.0  # 100 % # TODO: how is 500.0 corresponding to 100%?
+    mod_freq   = 2e3 ##2e3  # TODO: why is the comment saying 2e3 not 2e4?
+    mod_depth  = 100.0  # 100 % # TODO: how is 500.0 corresponding to 100%?
 
-    mode = ODMRMode.FM
     #FM modulation param
     mod_rate   = 13e3 #2e3
     mod_dev  = 5.6e6
 
-    # mode = ODMRMode.LSR
-    #LSR modulation
+    #LSR modulation, no params
 
-    freqs, f_start, f_end = calc_freq_range(f_center, span, N)
+    f_start, f_end, freqs = cs.calc_sweep_range(f_center, span, N)
     
-    print(f"Frequency sweep: {f_start/1e9:.3f} -> {f_end/1e9:.3f} GHz (N={N})")
+    # print(f"Frequency sweep: {f_start/1e9:.3f} -> {f_end/1e9:.3f} GHz (N={N})")
+    print(f"Frequency range from {f_start/1e9:.3f} to {f_end/1e9:.3f}GHz")
 
     # ---- Connect instruments ----
     _, demod = connect_mfli(mfli_host, mfli_dev, demod_index=0)
@@ -243,7 +244,22 @@ def main():
 
     # ---- Save data ----
 
-    save_data(mode, n_magnet, n_iter, amp_dbm, freqs, lia_signal)
+
+    params = {
+        "LIA mode": mode,
+        "AM modulation frequency": mod_freq,
+        "AM modulation depth": mod_depth,
+        "FM modulation rate": mod_rate,
+        "FM modulation deviation": mod_dev,
+        "n_iter": n_iter,
+        "amp (dbm)": amp_dbm,
+        "dwell (s)": dwell,
+        "f_center (Hz)": f_center,
+        "span (Hz)": span,
+        "N": N
+    }
+
+    iFile.save_LIA_data(freqs, lia_signal, mode, **params)
     print("measurement finished")
 
     plot_odmr(freqs, lia_signal)
