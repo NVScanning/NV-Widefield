@@ -156,12 +156,7 @@ def save_2D_odmr_snr_contrast(x_points, y_points, freqs, SNR_overall, contrasts_
 
 def save_LIA_data(freqs, lia_signal, mode, **params):
     mode_name = mode.name
-    # timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-    #
-    # date_str = datetime.now().strftime("%Y-%m-%d")
-    # save_dir = os.path.join("ODMR", date_str, mode_name)
-    # os.makedirs(save_dir, exist_ok=True)
-    #
+
     # if mode_name == 'LSR':
     #     mod_freq = "Mf535"
     # elif mode_name == 'AM':
@@ -170,25 +165,10 @@ def save_LIA_data(freqs, lia_signal, mode, **params):
     #     mod_freq = "Mf5k_5M"
     # else:
     #     raise ValueError(f"Unsupported mode: {mode_name}")
-    #
-    # fname = (
-    #     f"odmr_{mode_name}_{timestamp}"
-    #     f"_P{amp_dbm}dBm"
-    #     f"_{mod_freq}"
-    #     f"_B{n_magnet}"
-    #     f"_iter{n_iter - 1}.npz"
-    # )
-    # full_path = os.path.join(save_dir, fname)
-    #
-    # print("Saving to:", full_path)
+    # ^ I have no idea what these mod_freq values are, it just went into the filename but I can't interpret it
+    #   - Mark Z
 
-    # np.savez(
-    #     full_path,
-    #     freqs=freqs,
-    #     signal_raw=lia_signal
-    # )
-
-    save_path = get_newfile_dir(mode_name)
+    save_path = get_newfile_dir(mode_name + "_")
     meta = json.dumps(params, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
     np.savez(save_path, x=freqs, signal_raw=lia_signal, params=meta)
 
