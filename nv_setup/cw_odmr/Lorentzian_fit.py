@@ -32,9 +32,9 @@ dip_range field, which is the min and max frequencies in GHz that will get a dip
 An additional component is to ignore dark pixels, below some threshold brightness, done with the brightnes_factor field
 """
 
-dip_range = (2.58,3.16) # GHz
-brightness_factor = 0.01 # unitless, 0<_<1, proportion of max brightness, below which pixels are automatically ignored
-fine_sigma_GHz = 0.0015 # sigma for gaussian blur in GHz
+dip_range = (2.8,2.94) # GHz
+brightness_factor = 0.1 # unitless, 0<_<1, proportion of max brightness, below which pixels are automatically ignored
+fine_sigma_GHz = 0.0003 # sigma for gaussian blur in GHz
 dip_separation_Ghz = 0.006 # minimal separation between autofitted dips in GHz
 d2_prominence_factor = 0.15 # factor for the minimal prominence of a dip of ODMR 2nd derivative
 d0_prominence_factor = 0.001 # proportionl contrast for the minimal prominence of a dip of ODMR
@@ -79,7 +79,7 @@ def guess_initial_params(freqs, vals, max_peaks=None, dip_range=(2.6, 3.2)):
     df = abs(freqs[1] - freqs[0])  # in GHz
 
     # 1. Use a strict, narrow smoothing window (~3 MHz) to preserve doublet inflections
-    fine_sigma = max(2.0, fine_sigma_GHz / df) # sigma is in num samples, this is 3MHz converted to num samples
+    fine_sigma = max(1.0, fine_sigma_GHz / df) # sigma is in num samples, this is 3MHz converted to num samples
     filtered_vals = ndi.gaussian_filter(vals, sigma=fine_sigma)
 
     # Baseline linear fit setup
@@ -492,7 +492,7 @@ def fit_odmr_multi_lorentzian(freqs, R_vals:np.ndarray, max_peaks=None, default_
 def build_bounds(p0, R_vals):
     lower, upper = [], []
     for A0, f0, g0 in np.reshape(p0[:-2], (-1, 3)):
-        lower += [-abs(A0*3), f0 - 0.005, 0.001]
+        lower += [-abs(A0*3), f0 - 0.005, 0.5 * g0]
         upper += [0, f0 + 0.005, 3 * g0]
     m = max(R_vals)
     lower += [p0[-2] - 0.15 * m, p0[-1] - 0.1 * m]
