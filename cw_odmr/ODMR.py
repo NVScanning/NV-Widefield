@@ -1,9 +1,7 @@
 import time
 import os
-from datetime import datetime
 from enum import Enum, auto
 import numpy as np
-import pyvisa
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 from zhinst.toolkit import Session
@@ -22,7 +20,50 @@ this is made to work with the lock-in amp (mfli)
 """
 
 
-# TODO: get the parameter saved in the ,npz file
+# ----------------------------
+# ODMR Mode class
+# ----------------------------
+
+class ODMRMode(Enum):
+    LSR = auto()
+    AM  = auto()
+    FM  = auto()
+
+    def __repr__(self):
+        return f"ODMRMode.{self.name}"
+
+    def __str__(self):
+        return self.name
+
+
+# CONSTANTS:
+mfli_host = "192.168.91.174"
+mfli_dev = "dev5867"
+
+
+#PARAMS:
+# sweep frequency
+f_center = 2.87e9
+span = 0.1e9
+N = 101
+# bias field
+n_magnet=0
+# RF power
+amp_dbm = -10.0
+# num of averaging
+n_iter = 5 # used to be 20
+# AM modulation param
+mod_freq = 2e3
+mod_depth = 100.0
+# FM modulation param
+mod_rate = 13e3  # 2e3
+mod_dev = 5.6e6
+# LSR modulation, no params
+
+
+mode = ODMRMode.AM  # ODMRMode.FM, ODMRMode.AM , ODMRMode.LSR
+# ^ choose one of the above for modulation mode
+
 
 # ----------------------------
 # Connection helpers
@@ -41,13 +82,6 @@ def connect_mfli(host: str, device_id: str, demod_index: int = 0):
 # ----------------------------
 # Sweep configuration
 # ----------------------------
-
-# def calc_sweep_range(f_center: float, span: float, n: int):
-#     f_start = f_center - span / 2
-#     f_end = f_center + span / 2
-#     freqs = np.linspace(f_start, f_end, n)
-#     return f_start, f_end, freqs
-
 
 def compute_dwell_from_demod(demod, multiplier: float = 3.0):
     """Compute dwell time as multiplier * demod time constant."""
@@ -68,15 +102,6 @@ def FM_modulation(sg, mod_rate, mod_dev):
     sg.write(f"RATE {mod_rate}")  # Hz 
     sg.write(f"FDEV {mod_dev}")  # Hz f_0 +- delta
     sg.write("MODL 1")           # modulation enable
-
-# ----------------------------
-# ODMR Mode
-# ----------------------------
-
-class ODMRMode(Enum):
-    LSR = auto()
-    AM  = auto()
-    FM  = auto()
 
 # ----------------------------
 # Measurement
@@ -118,50 +143,18 @@ def measure_odmr(
 # Savd data & plot graph
 # ----------------------------
 
-# def save_data(mode, n_magnet, n_iter, amp_dbm, freqs, lia_signal):
-#
-#     mode_name = mode.name
-#     timestamp = datetime.now().strftime("%Y%m%d_%H%M")
-#
-#     date_str = datetime.now().strftime("%Y-%m-%d")
-#     save_dir = os.path.join("ODMR", date_str, mode_name)
-#     os.makedirs(save_dir, exist_ok=True)
-#
-#     if mode_name == 'LSR':
-#         mod_freq = "Mf535"
-#     elif mode_name == 'AM':
-#         mod_freq = "Mf2k"
-#     elif mode_name == 'FM':
-#         mod_freq = "Mf5k_5M"
-#     else:
-#         raise ValueError(f"Unsupported mode: {mode_name}")
-#
-#     fname = (
-#         f"odmr_{mode_name}_{timestamp}"
-#         f"_P{amp_dbm}dBm"
-#         f"_{mod_freq}"
-#         f"_B{n_magnet}"
-#         f"_iter{n_iter-1}.npz"
-#     )
-#     full_path = os.path.join(save_dir, fname)
-#
-#     print("Saving to:", full_path)
-#
-#     np.savez(
-#         full_path,
-#         freqs=freqs,
-#         signal_raw=lia_signal
-#     )
 
-
-def plot_odmr(freqs: np.ndarray, R: np.ndarray):
+def plot_odmr(freqs: np.ndarray, R: np.ndarray, title=None):
     # freqs in Hz, R in Volts, do unit conversion when plotting
     # R is magnitude of phase-matched signal as from LabOne software
     plt.figure(figsize=(8, 5))
     plt.plot(freqs / 1e9, R * 1000, "-o", markersize=2)
     plt.xlabel("Frequency (GHz)")
     plt.ylabel("Lock-in signal (mV)")
-    plt.title("ODMR")
+    if title is not None:
+        plt.title(title)
+    else:
+        plt.title("ODMR")
     plt.grid(True)
     plt.show()
     
@@ -170,45 +163,11 @@ def plot_odmr(freqs: np.ndarray, R: np.ndarray):
 # Main
 # ----------------------------
 def main():
-    # ---- instruments parameters ----
-    mfli_host = "192.168.91.174"
-    mfli_dev = "dev5867"
-    # sg_resource = "TCPIP::169.254.2.7::5025::SOCKET"
-
-    # --------------------------------------------------------------------------------------------
-
-    # ---- User parameters ----
-
-    # --------------------------------------------------------------------------------------------
-
-    # sweep frequency
-    f_center = 2.87e9
-    span = 0.1e9
-    N = 101
-    # bias field
-    n_magnet=0
-    # RF power
-    amp_dbm = -10.0
-    # num of averaging
-    n_iter = 100 # used to be 20
-    
-        # Mode 
     # --------------------------------------------------------------------------------------------
     # LSR, AM, FM
     # --------------------------------------------------------------------------------------------
 
-    mode = ODMRMode.AM # ODMRMode.FM, ODMRMode.AM , ODMRMode.LSR
-    # ^ choose one of the above, note: idk abt LSR, but it seems to be an option?
 
-    #AM modulation param
-    mod_freq   = 2e3 ##2e3  # TODO: why is the comment saying 2e3 not 2e4?
-    mod_depth  = 100.0  # 100 % # TODO: how is 500.0 corresponding to 100%?
-
-    #FM modulation param
-    mod_rate   = 13e3 #2e3
-    mod_dev  = 5.6e6
-
-    #LSR modulation, no params
 
     f_start, f_end, freqs = cs.calc_sweep_range(f_center, span, N)
     
@@ -229,10 +188,41 @@ def main():
     try:
         if mode == ODMRMode.AM:
             AM_modulation(sg, mod_freq, mod_depth)
+            params = {
+                "LIA mode": mode,
+                "AM modulation frequency (Hz)": mod_freq,
+                "AM modulation depth (%)": mod_depth,
+                "n_iter": n_iter,
+                "amp (dbm)": amp_dbm,
+                "dwell (s)": dwell,
+                "f_center (Hz)": f_center,
+                "span (Hz)": span,
+                "N": N
+            }
         elif mode == ODMRMode.FM:
             FM_modulation(sg, mod_rate, mod_dev)
+            params = {
+                "LIA mode": mode,
+                "FM modulation rate (Hz)": mod_rate,
+                "FM modulation deviation (Hz)": mod_dev,
+                "n_iter": n_iter,
+                "amp (dbm)": amp_dbm,
+                "dwell (s)": dwell,
+                "f_center (Hz)": f_center,
+                "span (Hz)": span,
+                "N": N
+            }
         elif mode == ODMRMode.LSR:
-            phase_matched = False              
+            phase_matched = False
+            params = {
+                "LIA mode": mode,
+                "n_iter": n_iter,
+                "amp (dbm)": amp_dbm,
+                "dwell (s)": dwell,
+                "f_center (Hz)": f_center,
+                "span (Hz)": span,
+                "N": N
+            }
         else:
             raise ValueError(f"Unsupported ODMR mode: {mode}")
         lia_signal = measure_odmr(sg, demod, freqs, dwell=dwell, n_iter=n_iter, phase_matched=phase_matched)
@@ -244,25 +234,10 @@ def main():
 
     # ---- Save data ----
 
-
-    params = {
-        "LIA mode": mode,
-        "AM modulation frequency (Hz)": mod_freq,
-        "AM modulation depth (%)": mod_depth,
-        "FM modulation rate (Hz)": mod_rate,
-        "FM modulation deviation (Hz)": mod_dev,
-        "n_iter": n_iter,
-        "amp (dbm)": amp_dbm,
-        "dwell (s)": dwell,
-        "f_center (Hz)": f_center,
-        "span (Hz)": span,
-        "N": N
-    }
-
     iFile.save_LIA_data(freqs, lia_signal, mode, **params)
     print("measurement finished")
 
-    plot_odmr(freqs, lia_signal)
+    plot_odmr(freqs, lia_signal, "AM ODMR")
     
 if __name__ == "__main__":
     main()

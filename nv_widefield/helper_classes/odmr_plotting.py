@@ -35,6 +35,20 @@ def plot_odmr(freqs: np.ndarray, kcps: np.ndarray, title=None):
     plt.grid(True)
     plt.show()
 
+def plot_LIA_odmr(freqs: np.ndarray, R: np.ndarray, title=None):
+    # freqs in Hz, R in Volts, do unit conversion when plotting
+    # R is magnitude of phase-matched signal as from LabOne software
+    plt.figure(figsize=(8, 5))
+    plt.plot(freqs / 1e9, R * 1000, "-o", markersize=2)
+    plt.xlabel("Frequency (GHz)")
+    plt.ylabel("Lock-in signal (mV)")
+    if title is not None:
+        plt.title(title)
+    else:
+        plt.title("ODMR")
+    plt.grid(True)
+    plt.show()
+
 def plot_odmr_fft(plot_freqs, plot_mag):
 
     # 1. Plot as a function of modulation frequency (cycles / GHz)
