@@ -6,10 +6,9 @@ import datetime
 import os
 import json
 import numpy as np
-from pathlib import Path
 
 
-import nv_widefield.helper_classes.odmr_plotting as oPlot
+# import nv_widefield.helper_classes.odmr_plotting as oPlot
 
 # CONSTANTS:
 desktop_dir = "C:\\Users\\NVCFM\\Desktop"
@@ -54,11 +53,11 @@ def read_widefield_odmr(date, time) -> tuple[Any, Any, Any, Any, Any, Any]:
 
     if is_B_saved:
         B_Z_overall = data["magnet"]
-        oPlot.plot_magnet_image(x_points, y_points, B_Z_overall)
+        # oPlot.plot_magnet_image(x_points, y_points, B_Z_overall)
     else:
         freq_deltas = data["deltas"]
         B_Z_overall = np.zeros_like(freq_deltas)
-        oPlot.plot_dFreq_image(x_points, y_points, freq_deltas)
+        # oPlot.plot_dFreq_image(x_points, y_points, freq_deltas)
     return B_Z_overall, counts_2D, freqs, x_points, y_points, params
 
 
@@ -92,10 +91,10 @@ def read_scanned_ODMR(date, time) -> tuple[Any, Any, Any, Any]:
 
     if B_saved:
         B_Z_overall = data["magnet"]
-        oPlot.plot_magnet_image(x_points, y_points, B_Z_overall)
+        # oPlot.plot_magnet_image(x_points, y_points, B_Z_overall)
     else:
         freq_deltas = data["deltas"]
-        oPlot.plot_dFreq_image(x_points, y_points, freq_deltas)
+        # oPlot.plot_dFreq_image(x_points, y_points, freq_deltas)
     return counts_2D, freqs, x_points, y_points
 
 def read_point_ODMR(date, time) -> tuple[Any, Any]:
@@ -114,6 +113,33 @@ def read_point_ODMR(date, time) -> tuple[Any, Any]:
         params = {}
         print("Old file being read, frequency data is guessed and cannot be used for numerical analysis.")
     return counts, freqs, params
+
+def read_AM_ODMR(date, time):
+    filepath = os.path.join(desktop_dir, NVCFM_data_dir, date, "AM_cw_odmr_" + time)
+    data = np.load(filepath + ".npz")
+    freqs, LIA_vals = data["x"], data["y"]
+    params = json.loads(str(data["params"].item()))
+    print_params(params)
+    return LIA_vals, freqs, params
+
+
+def read_FM_ODMR(date, time):
+    filepath = os.path.join(desktop_dir, NVCFM_data_dir, date, "FM_cw_odmr_" + time)
+    data = np.load(filepath + ".npz")
+    freqs, LIA_vals = data["x"], data["y"]
+    params = json.loads(str(data["params"].item()))
+    print_params(params)
+    return LIA_vals, freqs, params
+
+
+def read_LSR_ODMR(date, time):
+    filepath = os.path.join(desktop_dir, NVCFM_data_dir, date, "LSR_cw_odmr_" + time)
+    data = np.load(filepath + ".npz")
+    freqs, LIA_vals = data["x"], data["y"]
+    params = json.loads(str(data["params"].item()))
+    print_params(params)
+    return LIA_vals, freqs, params
+
 
 def save_point_odmr_measurement(counts: ndarray[tuple[Any, ...], dtype[Any]],
                                 freqs: ndarray[tuple[Any, ...], dtype[float64]], **params):
@@ -168,9 +194,10 @@ def save_LIA_data(freqs, lia_signal, mode, **params):
     # ^ I have no idea what these mod_freq values are, it just went into the filename but I can't interpret it
     #   - Mark Z
 
-    save_path = get_newfile_dir(mode_name + "_")
+    save_path = get_newfile_dir(mode_name + "_") # I know that it doesn't make sense for the LSR,
+                                                 # since it uses the chopper and thus it's no longer CW
     meta = json.dumps(params, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
-    np.savez(save_path, x=freqs, signal_raw=lia_signal, params=meta)
+    np.savez(save_path, x=freqs, y=lia_signal, params=meta)
 
 
 def get_newfile_dir(prefix, print_saving=True):

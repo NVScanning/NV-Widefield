@@ -10,8 +10,6 @@ import json
 
 from numpy import dtype, ndarray, float64
 from uncertainties import ufloat
-import scipy.ndimage as ndi
-
 import re
 
 import Lorentzian_fit as Lfit
@@ -28,8 +26,10 @@ this file is to read npy/z files created from each ODMR measurement
 Simply paste in the date and time of the file as it's stored in /NVCFM_Data/date and it will display it
 change max_peaks for the lorentzian fitting for any ODMRs to be fitted
 
+For LIA measurements previous to 2026-12-03, they are stored in the cw_odmr/ODMR/directory, after that 
+the storage was moved to the NVCFM_DATA like the widefield and SPCM measurements
 
-note: measurements previous to 2026-05-13 at 15:02 only have cps data, not frequency stored
+note: widefield measurements previous to 2026-05-13 at 15:02 only have cps data, not frequency stored
 ^ this means you don't have any x data, and filetype is different (npy)
 note: scanned odmrs previous to may 15, 2026 don't have the odmrs saved only the frequency deltas 
 note: scanned odmrs previous to 2026-05-19 at 10:47 have freq delta data not B data
@@ -39,8 +39,8 @@ it's possible there were mistakes in the code, so be aware of where things are s
 """
 
 # Params to change
-date = "2026-11-13" # YYYY-MM-DD
-time = "15-26-38"   # hh-mm_ss
+date = "2026-12-03" # YYYY-MM-DD
+time = "10-30-56"   # hh-mm_ss
 max_peaks = 8
 fft_point_measurement = False # when reading a point ODMR, if True then perform an FFT of it
 subtract_blurred_ODMR = False # when reading a point ODMR, if True then subtract a gaussian blurred
@@ -69,6 +69,15 @@ def main():
     elif match[0].startswith("widefield"):
         # is widefield
         handle_widefield_ODMR(date, time)
+    elif match[0].startswith("AM"):
+        # is AM modulated LIA measurement
+        handle_AM_ODMR(date, time)
+    elif match[0].startswith("FM"):
+        # is FM modulated LIA measurement
+        handle_FM_ODMR(date, time)
+    elif match[0].startswith("LSR"):
+        # is LSR chopped LIA measurement
+        handle_LSR_ODMR(date, time)
 
     else:
         print("file has wrong prefix", match[0])
@@ -76,7 +85,7 @@ def main():
 
 def handle_widefield_ODMR(date, time):
     B_Z_overall, counts_2D, freqs, x_points, y_points, params = iFile.read_widefield_odmr(date, time)
-    widfield_user_interaction_loop(B_Z_overall, counts_2D, freqs, x_points, y_points, params=params)
+    widefield_user_interaction_loop(B_Z_overall, counts_2D, freqs, x_points, y_points, params=params)
 
 
 def handle_snr_contr(date, time):
@@ -183,9 +192,26 @@ def handle_point_ODMR(date, time):
 
 
 
+def handle_AM_ODMR(date, time):
+    LIA_vals, freqs, params = iFile.read_AM_ODMR(date, time)
+    oPlot.plot_LIA_odmr(freqs, LIA_vals, "AM ODMR")
 
-def widfield_user_interaction_loop(B_Z_overall: ndarray[tuple[int, int], dtype[Any]] | Any, counts_2D, freqs,
-                                   x_points, y_points, params={}):
+
+def handle_FM_ODMR(date, time):
+    LIA_vals, freqs, params = iFile.read_FM_ODMR(date, time)
+    oPlot.plot_LIA_odmr(freqs, LIA_vals, "FM ODMR")
+
+
+def handle_LSR_ODMR(date, time):
+    LIA_vals, freqs, params = iFile.read_LSR_ODMR(date, time)
+    oPlot.plot_LIA_odmr(freqs, LIA_vals, "LSR ODMR")
+
+
+
+
+
+def widefield_user_interaction_loop(B_Z_overall: ndarray[tuple[int, int], dtype[Any]] | Any, counts_2D, freqs,
+                                    x_points, y_points, params={}):
     # --- User Interaction Loop ---
     print("\n" + "=" * 40)
     print("Spatial scan complete. Select a pixel to view its 1D ODMR spectrum.")
