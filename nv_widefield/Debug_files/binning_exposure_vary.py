@@ -217,7 +217,7 @@ def vary_exposure_time():
             "exposure_time (s)": exposure_time,
             "n_windows_per_point": n_windows_per_point,
             "n_iter": n_iter,
-            "amp (dbm)": amp_dbm,
+            "amp (dBm)": amp_dbm,
             "dwell (s)": dwell,
             "f_center (Hz)": f_center,
             "span (Hz)": span,

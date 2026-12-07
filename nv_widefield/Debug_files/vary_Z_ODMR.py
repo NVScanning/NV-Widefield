@@ -27,29 +27,31 @@ Much of this code was combined from previously written code by Gemini, then edit
 """
 
 # Params:
-binning_amount = 1  # Hardware binning configuration (1, 2, or 4)
-focus_point_size = 256  # in physical (unbinned) pixels, diameter of circle of laser point
-focus_point_centre_x, focus_point_centre_y = 1010, 1000  # 1090,1040 # in pixels, center point of the laser point
+binning_amount = 1  # built-int pco camera binning, can only be 1,2,4
+focus_point_size = 1200  # in pixels, approximate width of image taken, must be >=32 after binning
+focus_point_centre_x, focus_point_centre_y = 1110, 1200  # in pixels, center of the laser point
+
+exposure_time = 0.05 # float in S or None to autoexpose
 
 n_windows_per_point = 2
-amp_dbm = -10  # RF Generator Amplitude
-freq_dwell = 0.04  # Frequency switch recovery interval
+amp_dbm = -30  # RF Generator Amplitude
+freq_dwell = 0.01  # Frequency switch recovery interval
 z_dwell = 1
 n_iter = 2  # Iterations at each z-step
 
 # Frequency Sweep Space Configuration
 f_center = 2.87e9  # Hz
-span = 0.075e9  # Hz
+span = 0.1e9  # Hz
 N_freqs = 51  # Total frequency resolution steps
 # f_center = 5.3e9  # Hz
 # span = 0.4e9  # Hz
 # N_freqs = 51  # Total frequency resolution steps
 
 # Z-Axis Step Parameters
-z_center = 3.54  # wire measurement # Target focus center
+z_center = 4.8  # wire measurement # Target focus center
 # z_center = 3.49 #permalloy sample # Target focus center
-z_span = 0.08  # Distance range over sweep
-N_z_steps = 9  # Total step divisions to evaluate
+z_span = 0.6  # Distance range over sweep
+N_z_steps = 7  # Total step divisions to evaluate
 
 roi = None
 max_peaks = 3
@@ -105,7 +107,7 @@ def main():
     time.sleep(2)  # extra time for the first point
 
     avg_contrasts, avg_snrs, z_positions, z_sweep_results = (
-        pci.run_odmr_measurement((roi, binning_amount,0.1), amp_dbm, measure_ODMRs,
+        pci.run_odmr_measurement((roi, binning_amount,exposure_time), amp_dbm, measure_ODMRs,
                                  (freq_dwell, freqs, n_iter, n_windows_per_point, z_dwell, z_motor, z_range)))
 
     plot_odmrs(N_z_steps, freqs, z_sweep_results)
@@ -221,7 +223,7 @@ def measure_ODMRs(cam: Camera, sg: float, freq_dwell: float,
             "exposure_time (s)": cam.exposure_time,
             "n_windows_per_point": n_windows_per_point,
             "n_iter": n_iter,
-            "amp (dbm)": amp_dbm,
+            "amp (dBm)": amp_dbm,
             "freq_dwell (s)": freq_dwell,
             "f_center (Hz)": f_center,
             "span (Hz)": span,

@@ -34,7 +34,7 @@ def print_params(params):
             print(f"{key}: {value*1000:.1f} ms")
         elif key.endswith("dwell (s)") or key.endswith("time (s)"):
             print(f"{key[0:-4]}: {value*1000:.1f} ms")
-        elif "(dbm)" in key:
+        elif "(dbm)" in key or "(dBm)" in key:
             print(f"{key[0:-5]}: {value} dBm")
         elif key == "amp_dBm":
             print(f"{key[0:-4]}: {value} dBm")

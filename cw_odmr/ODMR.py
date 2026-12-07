@@ -43,18 +43,16 @@ mfli_dev = "dev5867"
 
 #PARAMS:
 # sweep frequency
-f_center = 2.87e9
+f_center = 2.885e9
 span = 0.1e9
 N = 101
-# bias field
-n_magnet=0
 # RF power
 amp_dbm = -10.0
 # num of averaging
-n_iter = 5 # used to be 20
+n_iter = 2
 # AM modulation param
-mod_freq = 2e3
-mod_depth = 100.0
+mod_freq = 1.23e3
+mod_depth = 100.0  # %
 # FM modulation param
 mod_rate = 13e3  # 2e3
 mod_dev = 5.6e6
@@ -75,7 +73,7 @@ def connect_mfli(host: str, device_id: str, demod_index: int = 0):
     print("Connected to MFLI")
 
     demod = mfli.demods[demod_index]
-    demod.enable(1)
+    demod.enable(1) ###todo Is this which demod we are at???
     return mfli, demod
 
 
@@ -86,21 +84,21 @@ def connect_mfli(host: str, device_id: str, demod_index: int = 0):
 def compute_dwell_from_demod(demod, multiplier: float = 3.0):
     """Compute dwell time as multiplier * demod time constant."""
     tau = demod.timeconstant() # ms
-    print("LPF time constant at:", tau*1e3, "ms")
+    print(f"LPF time constant {tau*1e3:.1f}ms")
     return float(multiplier * tau), float(tau)
 
 def AM_modulation(sg, mod_freq, mod_depth):
     sg.write("TYPE 0")          # 0 = AM
-    sg.write("MFNC 3")          # 3 = Sine
+    sg.write("MFNC 3")          # 0 = Sine
     sg.write(f"RATE {mod_freq}")  # Hz 
     sg.write(f"ADEP {mod_depth}")  # 0–100 %
     sg.write("MODL 1")           # modulation enable
 
 def FM_modulation(sg, mod_rate, mod_dev):
     sg.write("TYPE 1")          # 1 = FM
-    sg.write("MFNC 3")          # 3 = Sine
+    sg.write("MFNC 3")          # 0 = Sine
     sg.write(f"RATE {mod_rate}")  # Hz 
-    sg.write(f"FDEV {mod_dev}")  # Hz f_0 +- delta
+    sg.write(f"FDEV {mod_dev}")  # Hz f_0 +/- delta
     sg.write("MODL 1")           # modulation enable
 
 # ----------------------------
@@ -180,7 +178,7 @@ def main():
 
     # ---- Timing ----
     dwell, tau = compute_dwell_from_demod(demod, multiplier=5.0) # why choose mult=5?
-    print("Dwell time:", dwell*1e3, "ms")
+    print(f"Dwell time:{ dwell*1e3:.1f}ms")
 
     # ---- Measure ----
     cs.enable_sg386(sg, amp_dbm=amp_dbm, enable=True)
@@ -193,20 +191,20 @@ def main():
                 "AM modulation frequency (Hz)": mod_freq,
                 "AM modulation depth (%)": mod_depth,
                 "n_iter": n_iter,
-                "amp (dbm)": amp_dbm,
+                "amp (dBm)": amp_dbm,
                 "dwell (s)": dwell,
                 "f_center (Hz)": f_center,
                 "span (Hz)": span,
                 "N": N
             }
         elif mode == ODMRMode.FM:
-            FM_modulation(sg, mod_rate, mod_dev)
+            FM_modulation   (sg, mod_rate, mod_dev)
             params = {
                 "LIA mode": mode,
                 "FM modulation rate (Hz)": mod_rate,
                 "FM modulation deviation (Hz)": mod_dev,
                 "n_iter": n_iter,
-                "amp (dbm)": amp_dbm,
+                "amp (dBm)": amp_dbm,
                 "dwell (s)": dwell,
                 "f_center (Hz)": f_center,
                 "span (Hz)": span,
@@ -217,7 +215,7 @@ def main():
             params = {
                 "LIA mode": mode,
                 "n_iter": n_iter,
-                "amp (dbm)": amp_dbm,
+                "amp (dBm)": amp_dbm,
                 "dwell (s)": dwell,
                 "f_center (Hz)": f_center,
                 "span (Hz)": span,
@@ -225,19 +223,19 @@ def main():
             }
         else:
             raise ValueError(f"Unsupported ODMR mode: {mode}")
-        lia_signal = measure_odmr(sg, demod, freqs, dwell=dwell, n_iter=n_iter, phase_matched=phase_matched)
+        lia_signal = measure_odmr(sg, demod, freqs, dwell=dwell, n_iter=n_iter, phase_matched=False)
     finally:
         sg.write("MODL 0") 
         cs.enable_sg386(sg, amp_dbm=amp_dbm, enable=False)
         
-
+    # TODO: somehow make the mfli phase-match automatically, because I don't think it does this on its own
 
     # ---- Save data ----
 
     iFile.save_LIA_data(freqs, lia_signal, mode, **params)
     print("measurement finished")
 
-    plot_odmr(freqs, lia_signal, "AM ODMR")
+    plot_odmr(freqs, lia_signal, f"{mode} ODMR")
     
 if __name__ == "__main__":
     main()
