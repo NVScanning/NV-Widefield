@@ -16,7 +16,6 @@ x_mID = 90335875
 y_mID = 90335876
 z_mID = 90335877 # s/n of the z motor
 
-
 def _enc(o):
     return o.tolist() if hasattr(o, "tolist") else str(o)
 
@@ -30,17 +29,34 @@ def load_measurement(path):
         return f["data"], json.loads(str(f["params"]))
 
 
-def load_freq_list(sg, freqs_hz):
+
+def _drain_and_clear_sg386(sg):
+    sg.write("*CLS")
+    while True:
+        err = int(float(sg.query("LERR?")))
+        if err == 0:
+            break
+
+
+def load_freq_list(sg, freqs_hz, step_delay: float = 0.005, sync_every: int = 10):
+    _drain_and_clear_sg386(sg)
+
     n = len(freqs_hz)
-    if int(sg.query(f"LSTC? {n}")) != 1:
+    if int(float(sg.query(f"LSTC? {n}"))) != 1:
         raise RuntimeError("List creation failed")
+
     unchanged = ",".join(["N"] * 14)
-    for i, f in enumerate(freqs_hz):
-        sg.write(f"LSTP {i},{f:.6f},{unchanged}")
+    for idx, f in enumerate(freqs_hz, start=1):
+        sg.write(f"LSTP {idx - 1},{float(f):.6f},{unchanged}")
+        if step_delay > 0:
+            time.sleep(step_delay)
+        if sync_every > 0 and idx % sync_every == 0:
+            sg.query("*OPC?")
+
     sg.write("LSTE 1")
     sg.write("LSTR")
     sg.query("*OPC?")
-    err = int(sg.query("LERR?"))
+    err = int(float(sg.query("LERR?")))
     if err != 0:
         raise RuntimeError(f"SG386 error {err}")
 
