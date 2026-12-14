@@ -22,16 +22,16 @@ All main params have a comment explaining what it does
 
 
 
-date = "2026-12-02" # YYYY-MM-DD
-time = "13-51-44"
+date = "2026-12-10" # YYYY-MM-DD
+time = "17-28-14"
 # hh-mm_ss
 slice_axis = "x"        # Choose "x" or "y" to slice along that axis
                         # slicing along x, means y is constant (horizontal line)
-region_axis_idx = 25  # int, The specific spatial index that is constant (not slice axis)
+region_axis_idx = 50  # int, The specific spatial index that is constant (not slice axis)
 
-region_start_idx = 15 # int,
-region_end_idx = 80
-every_nth_idx = 3 # int >=1
+region_start_idx = 40 # int,
+region_end_idx = 60
+every_nth_idx = 1 # int >=1
 
 plot_ODMR_fits = True # true to plot the lorentzian fit on top of the ODMR data
 plot_BR_relationship = True # True to plot the Bs determined from outer pair of dips
@@ -41,7 +41,7 @@ fixed_B = False # True to have a set B offset, False to let it autofit
 plot_Vline = False # True to plot vertical lines for the dip-centers on the first ODMR
 plot_dip_centers = False # True to plot red dots at the dip-centers of the fitted ODMR
 
-max_peaks = 8 # limit the autofit code to get max_peaks dips
+max_peaks = 2 # limit the autofit code to get max_peaks dips
 labelled_dip_idx = -1 # which dip to use for the dip-r relationship graph
 
 offset = 0.005 # vertical space between adjacent ODMRs
@@ -230,7 +230,7 @@ def fit_and_plot_b_vs_axis(axis_positions, B_fitted, uB_fitted, fixed_pos_val):
 
 
     plt.xlabel(f"{axis_label} position [um]", fontsize=12)
-    plt.ylabel(r"$\partial$B [mT]", fontsize=12)
+    plt.ylabel(r"|$\partial$B| [mT]", fontsize=12)
 
     plt.grid(True, linestyle="--", alpha=0.6)
     plt.show()
@@ -453,7 +453,7 @@ def plot_magnet_with_slice(x_space, y_space, B_field_2D, target_axis_idx):
         )
         ax.add_patch(rect)
 
-    plt.colorbar(mesh, label=r'$\partial$ B (mT)')
+    plt.colorbar(mesh, label=r'|$\partial$B| (mT)')
     plt.xlabel(r'x space ($\mu$m)')
     plt.ylabel(r'y space ($\mu$m)')
     if slice_axis == "x":
@@ -483,10 +483,10 @@ def plot_bMap_img_region(counts_3d, B_field_2D, x_space, y_space, target_axis_id
 
     cmap = plt.cm.inferno
     cmap.set_bad('white',1.)
-    mesh_bMap = plt.pcolormesh(x_space, y_space, B_field_2D*1000, shading='nearest', cmap=cmap, vmin=1.5, vmax=1.8)
+    mesh_bMap = plt.pcolormesh(x_space, y_space, B_field_2D*1000, shading='nearest', cmap=cmap)#, vmin=0.1,vmax=0.15)
 
 
-    fig.colorbar(mesh_bMap, ax=ax_bMap, label=r'$\partial$ B (mT)')
+    fig.colorbar(mesh_bMap, ax=ax_bMap, label=r'|$\partial$B| (mT)')
 
 
 
