@@ -43,19 +43,19 @@ mfli_dev = "dev5867"
 
 #PARAMS:
 # sweep frequency
-f_center = 2.885e9
-span = 0.1e9
-N = 101
+f_center = 2.87e9
+span = 0.2e9
+N = 51
 # RF power
-amp_dbm = -10.0
+amp_dbm = -10
 # num of averaging
-n_iter = 2
+n_iter = 10
 # AM modulation param
-mod_freq = 1.23e3
+mod_freq = 5.6e3 # Hz
 mod_depth = 100.0  # %
 # FM modulation param
-mod_rate = 13e3  # 2e3
-mod_dev = 5.6e6
+mod_rate = 13e3 # Hz
+mod_dev = 5.6e6 # Hz
 # LSR modulation, no params
 
 
@@ -73,7 +73,7 @@ def connect_mfli(host: str, device_id: str, demod_index: int = 0):
     print("Connected to MFLI")
 
     demod = mfli.demods[demod_index]
-    demod.enable(1) ###todo Is this which demod we are at???
+    demod.enable(1)
     return mfli, demod
 
 
@@ -104,7 +104,25 @@ def FM_modulation(sg, mod_rate, mod_dev):
 # ----------------------------
 # Measurement
 # ----------------------------
+def phase_match_demod(demod, settle_time: float = 1, n_samples: int = 20):
+    time.sleep(settle_time)
+    xs, ys = [], []
+    for _ in range(n_samples):
+        s = demod.sample()
+        xs.append(float(s["x"][0]))
+        ys.append(float(s["y"][0]))
+        # time.sleep(0.005)
 
+    x_mean = float(np.mean(xs))
+    y_mean = float(np.mean(ys))
+    r_mean = np.hypot(x_mean, y_mean)
+    if r_mean == 0:
+        return
+
+    # Rotate reference phase by atan2(y, x) so new Y ~ 0 and new X ~ R
+    delta_deg = np.degrees(np.arctan2(y_mean, x_mean))
+    current_deg = float(demod.phaseshift())
+    demod.phaseshift((current_deg + delta_deg) % 360.0)
 
 def measure_odmr(
     sg,
@@ -116,6 +134,7 @@ def measure_odmr(
 ) -> np.ndarray:
     lia_signal = []
     for iter in tqdm (range(n_iter), desc="Averaging ODMR sweeps"):
+        # phase_match_demod(demod)
         demod_vals = []
         for f in freqs:
             sg.write(f"FREQ {float(f)}")
@@ -137,6 +156,39 @@ def measure_odmr(
     lia_signal = np.array(lia_signal, dtype=float)
     return np.mean(lia_signal, axis=0)
 
+
+def measure_odmr_xy(
+        sg,
+        demod,
+        freqs: np.ndarray,
+        dwell: float,
+        n_iter: int = 6):
+    X_signal = []
+    Y_signal = []
+    for iter in tqdm(range(n_iter), desc="Averaging ODMR sweeps"):
+        phase_match_demod(demod)
+        Xs = []
+        Ys = []
+        for f in freqs:
+            sg.write(f"FREQ {float(f)}")
+            time.sleep(dwell)
+
+            s = demod.sample()
+            x = float(s["x"][0])
+            y = float(s["y"][0])
+
+            Xs.append(x)
+            Ys.append(y)
+
+        if iter == 0:
+            continue
+        X_signal.append(Xs)
+        Y_signal.append(Ys)
+
+    X_signal = np.array(X_signal, dtype=float)
+    Y_signal = np.array(Y_signal, dtype=float)
+    return np.mean(X_signal, axis=0), np.mean(Y_signal, axis=0)
+
 # ----------------------------
 # Savd data & plot graph
 # ----------------------------
@@ -153,6 +205,23 @@ def plot_odmr(freqs: np.ndarray, R: np.ndarray, title=None):
         plt.title(title)
     else:
         plt.title("ODMR")
+    plt.grid(True)
+    plt.show()
+
+def plot_LIA_odmr(freqs: np.ndarray, X: np.ndarray, Y: np.ndarray, R: np.ndarray, title=None):
+    # freqs in Hz, R in Volts, do unit conversion when plotting
+    # R is magnitude of phase-matched signal as from LabOne software
+    plt.figure(figsize=(8, 5))
+    plt.plot(freqs / 1e9, X * 1000, "-o", markersize=2, label="X")
+    plt.plot(freqs / 1e9, Y * 1000, "-o", markersize=2, label="Y")
+    plt.plot(freqs / 1e9, R * 1000, "-o", markersize=2, label="R")
+    plt.xlabel("Frequency (GHz)")
+    plt.ylabel("Lock-in signal (mV)")
+    if title is not None:
+        plt.title(title)
+    else:
+        plt.title("ODMR")
+    plt.legend()
     plt.grid(True)
     plt.show()
     
@@ -223,7 +292,8 @@ def main():
             }
         else:
             raise ValueError(f"Unsupported ODMR mode: {mode}")
-        lia_signal = measure_odmr(sg, demod, freqs, dwell=dwell, n_iter=n_iter, phase_matched=False)
+        # lia_signal = measure_odmr(sg, demod, freqs, dwell=dwell, n_iter=n_iter, phase_matched=phase_matched)
+        Xs, Ys = measure_odmr_xy(sg, demod, freqs, dwell=dwell, n_iter=n_iter)
     finally:
         sg.write("MODL 0") 
         cs.enable_sg386(sg, amp_dbm=amp_dbm, enable=False)
@@ -232,10 +302,11 @@ def main():
 
     # ---- Save data ----
 
-    iFile.save_LIA_data(freqs, lia_signal, mode, **params)
+    iFile.save_LIA_data(freqs, Xs, mode, **params)
     print("measurement finished")
 
-    plot_odmr(freqs, lia_signal, f"{mode} ODMR")
+    # plot_odmr(freqs, Xs, f"{mode} ODMR, X signal")
+    plot_LIA_odmr(freqs, Xs, Ys, np.sqrt(Xs**2+Ys**2), f"{mode} ODMR")
     
 if __name__ == "__main__":
     main()
