@@ -40,8 +40,16 @@ def print_params(params):
             print(f"{key[0:-4]}: {value} dBm")
         elif "binning" in key:
             print(f"{key}: {value}x{value}")
-        elif "%" in key:
-            print(f"{key}: {value:.1f}%")
+        elif key.endswith("(%)"):
+            print(f"{key[0:-4]}: {value:.1f}%")
+        elif key.endswith("%"):
+            print(f"{key[0:-2]}: {value:.1f}%")
+        elif key.endswith("(V)"):
+            print(f"{key[0:-4]}: {value:.3f} V")
+        elif key.endswith("(A)"):
+            print(f"{key[0:-4]}: {value*1000:.2f} mA")
+        elif key.endswith("(Ohm)"):
+            print(f"{key[0:-6]}: {value:.2f} Ohm")
         else:
             print(f"{key}: {value}")
     print("="*40)
