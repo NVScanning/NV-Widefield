@@ -1,5 +1,7 @@
 import os
 import sys
+import time
+
 import numpy as np
 import matplotlib.pyplot as plt
 sys.path.append(os.path.abspath(".."))
@@ -12,11 +14,11 @@ import helper_classes.odmr_plotting as oPlot
 import nv_setup.cw_odmr.Lorentzian_fit as Lfit
 
 f_center = 2.87e9
-span = 0.1e9
-N_freqs = 101
+span = 0.15e9
+N_freqs = 151
 dwell = 0.01
-n_windows_per_point = 5
-n_iter = 3
+n_windows_per_point = 10
+n_iter = 5
 amp_dbm = -10.0
 
 binning_amount = 1
@@ -27,8 +29,11 @@ exposure_time = 0.01
 
 max_peaks = 8
 
-currents_ma = np.arange(1.0, 11.0, 1.0)
-resistance_jump_factor = 1.1
+currents_ma_measure = np.array([0.0,5.0,10.0,15.0,20.0,25.0,30.0])
+
+currents_ma = np.arange(np.amin(currents_ma_measure),np.amax(currents_ma_measure)+1.0, 1.0)
+resistance_jump_factor = 1.02
+current_dwell = 5
 
 def plot_resistance_vs_current(currents_a: list[float], resistances_ohm: list[float]):
     if not currents_a:
@@ -61,6 +66,7 @@ def main():
                 v_range = 1.1 * abs(prev_resistance) * i_a
 
             k2450.apply_current_bias(smu, i_applied=i_a, v_range=v_range)
+            time.sleep(current_dwell)
             resistance = k2450.read_resistance(smu)
             if prev_resistance is not None and resistance > resistance_jump_factor * prev_resistance:
                 print(
@@ -73,6 +79,11 @@ def main():
             recorded_currents_a.append(i_a)
             recorded_resistances.append(resistance)
             print(f"I = {i_ma:.1f} mA | V_range = {v_range:.4f} V | R = {resistance:.1f} Ohm")
+
+            if i_ma not in currents_ma_measure:
+                # skip currents that aren't pre-specified
+                continue
+            print("")
 
             params = {
                 "binning_amount": binning_amount,
@@ -109,7 +120,7 @@ def main():
                 print("Conversion done, saving and plotting")
                 _ = iFile.overwrite_2D_odmr_measurement(x_binned, y_binned, freqs, binned_counts, prev_path,
                                                         print_saving=True, Bmap=B_Z_binned, **params)
-                oPlot.plot_magnet_image(x_binned, y_binned, B_Z_binned)
+                oPlot.plot_magnet_image(x_binned, y_binned, B_Z_binned, f"Bmap with {i_ma:.1f} mA current")
             else:
                 prev_path = iFile.overwrite_2D_odmr_measurement(x_space, y_space, freqs, counts_2D, prev_path,
                                                                 print_saving=True, **params)
@@ -119,7 +130,7 @@ def main():
                 print("Conversion done, saving and plotting")
                 _ = iFile.overwrite_2D_odmr_measurement(x_space, y_space, freqs, counts_2D, prev_path,
                                                         print_saving=True, Bmap=B_Z_overall, **params)
-                oPlot.plot_magnet_image(x_space, y_space, B_Z_overall)
+                oPlot.plot_magnet_image(x_space, y_space, B_Z_overall, f"Bmap with {i_ma:.1f} mA current")
     finally:
         smu.write(":OUTP OFF")
         smu.close()
