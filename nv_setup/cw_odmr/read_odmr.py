@@ -39,8 +39,8 @@ it's possible there were mistakes in the code, so be aware of where things are s
 """
 
 # Params to change
-date = "2026-12-03" # YYYY-MM-DD
-time = "10-30-56"   # hh-mm_ss
+date = "2026-12-15" # YYYY-MM-DD
+time = "14-04-13"   # hh-mm_ss
 max_peaks = 8
 fft_point_measurement = False # when reading a point ODMR, if True then perform an FFT of it
 subtract_blurred_ODMR = False # when reading a point ODMR, if True then subtract a gaussian blurred
@@ -85,6 +85,7 @@ def main():
 
 def handle_widefield_ODMR(date, time):
     B_Z_overall, counts_2D, freqs, x_points, y_points, params = iFile.read_widefield_odmr(date, time)
+    oPlot.plot_magnet_image(x_points, y_points, B_Z_overall)
     widefield_user_interaction_loop(B_Z_overall, counts_2D, freqs, x_points, y_points, params=params)
 
 
@@ -171,11 +172,35 @@ def handle_point_ODMR(date, time):
     try:
         popt, pcov, counts_norm, fitted_norm, baseline = Lfit.analyze_data(freqs, counts, max_peaks,Gaussian_subtraction=subtract_blurred_ODMR)
 
+
         # Lfit.print_dip_params(popt)
         snrs = Lfit.get_SNRs(baseline, counts, freqs / 10 ** 9, popt)
 
         contrasts, FWHMs, dip_Freqs = Lfit.get_dip_params(popt)
+        t_eff = params['exposure_time (s)'] * params['n_iter'] * params['n_windows_per_point'] * 2 * len(freqs)
 
+        freqs_ghz = freqs / 1e9
+        baseline_mask = np.ones(len(freqs), dtype=bool)
+        for f0, fw in zip(np.atleast_1d(dip_Freqs), np.atleast_1d(FWHMs)):
+            if np.isfinite(f0) and np.isfinite(fw) and fw > 0:
+                baseline_mask &= np.abs(freqs_ghz - f0) > 2.0 * fw
+
+        sensitivity = Lfit.compute_laser_noise_sensitivity_norm(
+            np.asarray(FWHMs) * 1e9,
+            contrasts,
+            counts,
+            t_eff_s=t_eff,
+            rin_per_sqrt_hz=None,
+            baseline_mask=baseline_mask,
+        )
+        shot_sensitivity = Lfit.compute_shot_noise_sensitivity_norm(
+            np.asarray(FWHMs) * 1e9,
+            contrasts,
+            counts,
+            params['n_windows_per_point'],
+            params['n_iter'])
+        print("Calculated a sensitivity of:", sensitivity, "T/sqrt(Hz)")
+        print("Calculated a shot-limited sensitivity of:", shot_sensitivity, "T/sqrt(Hz)")
         # Lfit.print_SNR(snrs, dip_Freqs)
         Lfit.print_contrast_snr_FWHM(contrasts, snrs, FWHMs, dip_Freqs)
         oPlot.plot_fitted_data(freqs / 10 ** 9, counts_norm, fitted_norm)
@@ -341,6 +366,24 @@ def widefield_user_interaction_loop(B_Z_overall: ndarray[tuple[int, int], dtype[
                     contrasts, FWHMs, dip_Freqs = Lfit.get_dip_params(popt)
                     snrs = Lfit.get_SNRs(baseline, counts, freqs, popt)
                     Lfit.print_contrast_snr_FWHM(contrasts, snrs, FWHMs, dip_Freqs)
+
+                    t_eff = params['exposure_time (s)'] * params['n_iter'] * params['n_windows_per_point']
+
+                    freqs_ghz = freqs / 1e9
+                    baseline_mask = np.ones(len(freqs), dtype=bool)
+                    for f0, fw in zip(np.atleast_1d(dip_Freqs), np.atleast_1d(FWHMs)):
+                        if np.isfinite(f0) and np.isfinite(fw) and fw > 0:
+                            baseline_mask &= np.abs(freqs_ghz - f0) > 2.0 * fw
+
+                    sensitivity = Lfit.compute_laser_noise_sensitivity_norm(
+                        FWHMs * 1e9,
+                        contrasts,
+                        counts_norm,
+                        t_eff_s=t_eff,
+                        rin_per_sqrt_hz=None,
+                        baseline_mask=baseline_mask,
+                    )
+                    print("Calculated a sensitivity of:", sensitivity, "T/sqrt(Hz)")
 
                     oPlot.plot_odmr(freqs, counts, "raw ODMR data for (x,y)={},{}".format(x_ind, y_ind))
                     oPlot.plot_fitted_data(freqs / 10 ** 9, counts_norm, fitted_norm, popt)

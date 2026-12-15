@@ -9,6 +9,7 @@ from numpy import dtype, float64, ndarray
 from pco import Camera
 
 from APT.thorlabs_apt import Motor
+from cw_odmr import Lorentzian_fit
 
 sys.path.append(os.path.abspath(".."))
 import connection_setup as cs
@@ -170,7 +171,7 @@ def plot_B_Y_dep(freqs, y_sweep_results):
         if delta_freq == np.nan:
             print(f"Couldn't fit ODMR at y = {y_pos:.4f} mm")
         else:
-            B_Z = delta_freq / (2 * cs.gamma_e)  # in T
+            B_Z = delta_freq / (2 * Lorentzian_fit.gamma_e)  # in T
             B_vals.append(B_Z)
             fitted_Ys.append(y_pos)
 

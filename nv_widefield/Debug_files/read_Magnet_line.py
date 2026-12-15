@@ -4,6 +4,7 @@ import os
 from scipy.optimize import curve_fit
 
 import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+from cw_odmr import Lorentzian_fit
 from vary_Y_ODMR import wire_b_field
 import connection_setup as cs
 import matplotlib.patches as patches
@@ -29,19 +30,19 @@ slice_axis = "x"        # Choose "x" or "y" to slice along that axis
                         # slicing along x, means y is constant (horizontal line)
 region_axis_idx = 50  # int, The specific spatial index that is constant (not slice axis)
 
-region_start_idx = 40 # int,
-region_end_idx = 60
-every_nth_idx = 1 # int >=1
+region_start_idx = 30 # int,
+region_end_idx = 70
+every_nth_idx = 2 # int >=1
 
-plot_ODMR_fits = True # true to plot the lorentzian fit on top of the ODMR data
-plot_BR_relationship = True # True to plot the Bs determined from outer pair of dips
+plot_ODMR_fits = False # true to plot the lorentzian fit on top of the ODMR data
+plot_BR_relationship = False # True to plot the Bs determined from outer pair of dips
 fitting_BR = False # True to fit a 1/r B-r relationship to the B determined from ODMRs along this slice (mostly for B from a wire measurements)
-use_offaxis_binning = False # True to add the entire row/column of the non-slice axis to gain SNR in the case of a symmetric measurement, False to use one pixel
+use_offaxis_binning = True # True to add the entire row/column of the non-slice axis to gain SNR in the case of a symmetric measurement, False to use one pixel
 fixed_B = False # True to have a set B offset, False to let it autofit
 plot_Vline = False # True to plot vertical lines for the dip-centers on the first ODMR
 plot_dip_centers = False # True to plot red dots at the dip-centers of the fitted ODMR
 
-max_peaks = 2 # limit the autofit code to get max_peaks dips
+max_peaks = 4 # limit the autofit code to get max_peaks dips
 labelled_dip_idx = -1 # which dip to use for the dip-r relationship graph
 
 offset = 0.005 # vertical space between adjacent ODMRs
@@ -347,8 +348,8 @@ def plot_odmrs(freqs, sweep_results, fixed_axis_val, start_idx, end_idx):
                 fitted_axis_positions.append(axis_pos)
                 dip_centers_ghz.append(dip_Freqs[labelled_dip_idx])
                 udip_centers.append(udip_Freqs[labelled_dip_idx])
-                B_fitted.append(delta_freq / (2 * cs.gamma_e))
-                uB_fitted.append(udelta_freq/(2*cs.gamma_e))
+                B_fitted.append(delta_freq / (2 * Lorentzian_fit.gamma_e))
+                uB_fitted.append(udelta_freq / (2 * Lorentzian_fit.gamma_e))
 
             except Exception as fit_error:
                 # Catch fitting failures gracefully to avoid halting the full spatial sweep

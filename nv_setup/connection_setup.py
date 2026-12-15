@@ -9,7 +9,6 @@ import json
 from pathlib import Path
 
 # Constants
-gamma_e = 28.02 #GHz/T linear term in zeeman splitting for NV centres
 sg_resource = "TCPIP::169.254.2.7::5025::SOCKET"
 # below are the s/n on the stepper control box
 x_mID = 90335875

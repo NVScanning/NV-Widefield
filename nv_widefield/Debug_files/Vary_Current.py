@@ -53,7 +53,7 @@ def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None
     print("autofocusing camera:")
     z_best, curve = pci.autofocus(cam, z_motor, z_min, z_max, n_avg=1, settle_s=1, plot=True)
     print(f"optimal Z found at z={z_best}mm")
-    return wf_odmr.measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter, x_space, y_space,params, print_progress=False)
+    return wf_odmr.measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter, x_space, y_space,params, print_progress=False), z_best
 
 
 def plot_resistance_vs_current(currents_a: list[float], resistances_ohm: list[float]):
@@ -129,12 +129,16 @@ def main():
                 "resistance (Ohm)": resistance,
             }
             if autofocus_cam:
-                counts_2D, path = pci.run_odmr_measurement(
+                counts_2D, path, z_best = pci.run_odmr_measurement(
                     (roi, binning_amount, exposure_time),
                     amp_dbm,
                     measure_odmr,
                     (freqs, dwell, n_windows_per_point, n_iter, x_space, y_space, params, z_min,z_max),
                 )
+                global z_min
+                global z_max
+                z_min = z_best-0.01
+                z_max = z_best+0.01
             else:
                 counts_2D, path = pci.run_odmr_measurement(
                     (roi, binning_amount, exposure_time),

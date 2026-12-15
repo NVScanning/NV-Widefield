@@ -1,4 +1,5 @@
 import pyvisa
+import numpy as np
 
 _SMU_STATE: dict[int, dict[str, float | str | None]] = {}
 
@@ -87,7 +88,8 @@ def read_resistance(smu) -> float:
         v = read_voltage(smu)
         i = float(st["i_set"]) if st["i_set"] is not None else read_current(smu)
         if i == 0.0:
-            raise ZeroDivisionError("Cannot compute resistance from voltage when sourced current is 0.")
+            return np.inf
+            # raise ZeroDivisionError("Cannot compute resistance from voltage when sourced current is 0.")
         return v / i
     if st["mode"] == "VOLT":
         i = read_current(smu)

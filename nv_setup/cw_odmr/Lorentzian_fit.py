@@ -32,7 +32,12 @@ dip_range field, which is the min and max frequencies in GHz that will get a dip
 An additional component is to ignore dark pixels, below some threshold brightness, done with the brightnes_factor field
 """
 
-dip_range = (2.8,2.94) # GHz
+#constant:
+gamma_e = 28.02 #GHz/T linear term in zeeman splitting for NV centres
+
+
+# params
+dip_range = (2.85, 2.89) # GHz
 brightness_factor = 0.1 # unitless, 0<_<1, proportion of max brightness, below which pixels are automatically ignored
 fine_sigma_GHz = 0.0003 # sigma for gaussian blur in GHz
 dip_separation_Ghz = 0.006 # minimal separation between autofitted dips in GHz
@@ -116,11 +121,8 @@ def guess_initial_params(freqs, vals, max_peaks=None, dip_range=(2.6, 3.2)):
     )
     peaks_d0 = np.sort(peaks_d0)
 
-    # TODO: make use of concavity as well as values directly to improve initial peak estimation
-    #   possibly also use two different gaussian blurs, one to definitely detect overall shape
-    #   and another to detect more minor peaks
 
-    peaks = np.concatenate((peaks_d0,peaks_d2))
+    peaks = np.concatenate((peaks_d0,peaks_d2)) # make use of raw data and concavity to find initial peak locations
     peaks = np.sort(peaks)
 
 
@@ -608,7 +610,7 @@ def print_dip_params(popt):
         print(f"At frequency {freq:.4f} GHz: FWHM = {FWHM * 1e3:.1f} MHz, Contrast = {C * 100:.3f}%")
     for i in range(len(dip_Freqs)-1):
         # this tells us abt magnetic field
-        print(f"Frequency delta is {((dip_Freqs[i+1]-dip_Freqs[i])*1000):.3}MHz, equivalent to {(dip_Freqs[i+1]-dip_Freqs[i])/(2*cs.gamma_e):.3}T")
+        print(f"Frequency delta is {((dip_Freqs[i+1]-dip_Freqs[i])*1000):.3}MHz, equivalent to {(dip_Freqs[i+1]-dip_Freqs[i])/(2 * gamma_e):.3}T")
     return contrasts, FWHMs, dip_Freqs
 
 def get_SNRs(baseline, counts, freqs, popt):
@@ -697,7 +699,7 @@ def params_to_B(popt):
         delta_freq = dip_Freqs[-1] - dip_Freqs[0]
         # TODO: have more in-depth analysis where dips get paired up, and each pair is associated with a certain axis
     # if you didn't get >=2 dips there's no delta, so return 0
-    return delta_freq / (2 * cs.gamma_e)  # in T
+    return delta_freq / (2 * gamma_e)  # in T
 
 def odmr_to_delta_freq(counts, freqs, max_peaks=4):
     # convert a counts array to a frequency delta between dips by fitting a lorentzian
@@ -726,7 +728,7 @@ def odmr_to_delta_freq(counts, freqs, max_peaks=4):
 
     return delta_freq
 
-def counts_to_B_Z(x_points, y_points, counts_2D, freqs, max_peaks=4):
+def counts_to_B_Z(x_points, y_points, counts_2D, freqs, max_peaks=4, print_progress=False):
     # Convert a 3D array of freq-dependent counts over 2D space to a B scalar at each point in space
     # pixels which are too dark or couldn't fit get added to a problem_points array which is also returned
 
@@ -750,7 +752,8 @@ def counts_to_B_Z(x_points, y_points, counts_2D, freqs, max_peaks=4):
 
     for x_ind in range(len(x_points)):
         for y_ind in range(len(y_points)):
-            cs.print_analysis_progress((x_ind * len(y_points) + y_ind), len(y_points) * len(x_points),time.time()-t0)
+            if print_progress:
+                cs.print_analysis_progress((x_ind * len(y_points) + y_ind), len(y_points) * len(x_points),time.time()-t0)
             # if ((x_ind*len(y_points) + y_ind) % printout_factor == 0):
             #     # Below approximation for %done isn't exact, but it gives round numbers which are easier to read
             #     print(f"at position (x,y)=({x_ind},{y_ind}); {(x_ind*len(y_points) + y_ind)/(printout_factor*num_printouts)*100}% done")
@@ -767,7 +770,7 @@ def counts_to_B_Z(x_points, y_points, counts_2D, freqs, max_peaks=4):
                     problem_points.append((x_ind, y_ind))
                     B_Z_overall[y_ind, x_ind] = np.nan
                 else:
-                    B_Z = delta_freq / (2 * cs.gamma_e)  # in T
+                    B_Z = delta_freq / (2 * gamma_e)  # in T
                     B_Z_overall[y_ind, x_ind] = B_Z
 
     sys.stdout.write(f"\r\033[KConverting to B_Z finished, took {time.time()-t0:.0f}s, "
@@ -938,3 +941,63 @@ def counts_to_SNR_contrast_init_params(x_points, y_points, counts_2D, freqs, max
 
 
     return all_snrs, all_contrasts
+
+
+# shot noise limited:
+def compute_shot_noise_sensitivity_norm(
+    fwhm_hz: np.ndarray | float,
+    contrast: np.ndarray | float,
+    norm_counts: np.ndarray,
+    n_windows_per_point: int,
+    n_iter:int
+) -> np.ndarray:
+    fwhm = np.asarray(fwhm_hz, dtype=float)
+    c = np.asarray(contrast, dtype=float)
+    arr = np.asarray(norm_counts, dtype=float)
+
+    norm_sum = np.sum(arr, axis=-1) if arr.ndim > 1 else np.sum(arr)
+    denom_windows = int(norm_counts.size) * n_windows_per_point * n_iter
+    if denom_windows <= 0:
+        raise ValueError("n_freqs and n_windows_per_point must be positive.")
+
+    count_rate_cps = norm_sum / denom_windows
+    denom = (3.0 * np.sqrt(3.0) / 4.0) * gamma_e*1e9 * np.abs(c) * np.sqrt(np.maximum(count_rate_cps, 0.0))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(denom > 0.0, fwhm / denom, np.nan)
+
+# laser noise limited:
+def compute_laser_noise_sensitivity_norm(
+    fwhm_hz: np.ndarray | float,
+    contrast: np.ndarray | float,
+    norm_counts: np.ndarray,
+    t_eff_s: float,
+    rin_per_sqrt_hz: np.ndarray | float | None = None,
+    baseline_mask: np.ndarray | None = None
+) -> np.ndarray:
+    norm_counts = pci.counts_to_photons(
+        norm_counts,
+        0.65,
+        0.8)
+    fwhm = np.asarray(fwhm_hz, dtype=float)
+    c = np.asarray(contrast, dtype=float)
+    arr = np.asarray(norm_counts, dtype=float)
+
+    if t_eff_s <= 0:
+        raise ValueError("t_eff_s must be positive.")
+
+    if rin_per_sqrt_hz is not None:
+        rho_rin = np.asarray(rin_per_sqrt_hz, dtype=float)
+    else:
+        spec = arr[..., baseline_mask] if baseline_mask is not None else arr
+        mean_i = np.mean(spec, axis=-1)
+        diff_std = (
+            np.std(np.diff(spec, axis=-1), axis=-1, ddof=1) / np.sqrt(2.0)
+            if spec.shape[-1] > 1
+            else np.std(spec, axis=-1, ddof=1)
+        )
+        frac_noise = np.where(mean_i > 0, diff_std / mean_i, np.nan)
+        rho_rin = frac_noise * np.sqrt(float(t_eff_s))
+
+    denom = (8.0 / (3.0 * np.sqrt(3.0))) * gamma_e*1e9 * np.abs(c) * rho_rin
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(denom > 0.0, fwhm / denom, np.nan)
