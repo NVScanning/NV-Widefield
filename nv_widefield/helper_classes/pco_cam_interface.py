@@ -9,6 +9,7 @@ import sys
 import helper_classes.Log as Log
 import os
 import random
+from scipy import ndimage as ndi
 """
 Main interface for using the PCO camera, many functions are defined for repeated usage 
 such as setting up the camera or running a frequency sweep
@@ -39,6 +40,85 @@ master_bin: int | None
 master_dark_frame = None
 master_roi = None
 master_bin = None
+
+def counts_to_photons(
+    counts,
+    adc_e_per_count: float = 0.65,
+    qe: float = 1.0,
+):
+    if qe <= 0.0 or qe > 1.0:
+        raise ValueError("Quantum efficiency (qe) must be in (0, 1].")
+    electrons = np.asarray(counts, dtype=float) * float(adc_e_per_count)
+    return electrons / float(qe)
+
+def focus_metric(image, sigma=1.0):
+    img = image[:image.shape[0], :].astype(np.float64)
+    img = ndi.gaussian_filter(img, sigma)
+    mean = img.mean()
+    if mean <= 0:
+        return 0.0
+    gx = ndi.sobel(img, axis=1)
+    gy = ndi.sobel(img, axis=0)
+    return float(np.mean(gx**2 + gy**2) / mean**2)
+
+def _move_z(motor, z, backlash):
+    # if z <= motor.position:
+    #     motor.move_to(max(0, z - backlash), blocking=True)
+    motor.move_to(max(0, z - backlash), blocking=True)
+    motor.move_to(z, blocking=True)
+
+def _peak_position(zs, ms):
+    i = int(np.argmax(ms))
+    sl = slice(max(0, i - 2), min(len(zs), i + 3))
+    if sl.stop - sl.start >= 3 and np.all(ms[sl] > 0):
+        a, b, _ = np.polyfit(zs[sl], np.log(ms[sl]), 2)
+        if a < 0:
+            z_fit = -b / (2 * a)
+            if zs[sl][0] <= z_fit <= zs[sl][-1]:
+                return float(z_fit)
+    return float(zs[i])
+
+def autofocus(cam, motor, z_min, z_max, n_coarse=9, n_fine=7, n_avg=3,
+              settle_s=0.3, backlash=None, min_contrast=1.2, plot=False):
+    if not (0 <= z_min < z_max <= 8):
+        raise ValueError(f"Z range must satisfy {0} <= z_min < z_max <= {8}")
+    if backlash is None:
+        backlash = 0.001
+    # z_start = motor.position
+
+    def measure(z):
+        _move_z(motor, z, backlash)
+        time.sleep(settle_s)
+        return focus_metric(read_image(cam, n_avg))
+
+
+    zs_c = np.linspace(z_min, z_max, n_coarse)
+    ms_c = np.array([measure(z) for z in zs_c])
+    i = int(np.argmax(ms_c))
+    if ms_c.max() < min_contrast * np.median(ms_c):
+        raise RuntimeError("No clear focus peak in range (flat metric). Check ROI has features.")
+    if i in (0, n_coarse - 1):
+        raise RuntimeError(f"Focus peak at range edge (z={zs_c[i]:.4f}), widen the range.")
+
+    zs_f = np.linspace(zs_c[i - 1], zs_c[i + 1], n_fine)
+    ms_f = np.array([measure(z) for z in zs_f])
+
+    z_best = _peak_position(zs_f, ms_f)
+    _move_z(motor, z_best, backlash)
+
+
+
+    if plot:
+        plt.figure()
+        plt.plot(zs_c, ms_c, "o-", label="coarse")
+        plt.plot(zs_f, ms_f, "s-", label="fine")
+        plt.axvline(z_best, color="r")
+        plt.xlabel("Z (mm)")
+        plt.ylabel("focus metric")
+        plt.legend()
+        plt.show()
+    return z_best, (np.concatenate([zs_c, zs_f]), np.concatenate([ms_c, ms_f]))
+
 
 # There is a clear pattern in the dark currents, so maybe record a picture one time and save it
 # as a 2D array, then index into it with the relevant ROI and subtract from each image directly here
@@ -377,7 +457,7 @@ def bin_counts(counts_2D, binning_num, x_space, y_space):
 # Another method would be to use ring buffer constantly recording, and simply collect images
 # after having set the frequency and waiting for a new image, so no trigger is required
 
-def sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=None, randomize_freq_order = False) -> npt.NDArray[np.float64]:
+def sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=None, randomize_freq_order = False, print_progress=False) -> npt.NDArray[np.float64]:
     n_freqs = freqs.size
     execution_order = np.random.permutation(n_freqs) if randomize_freq_order else np.arange(n_freqs)
 
@@ -397,10 +477,11 @@ def sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=
     for j, orig_idx in enumerate(execution_order):
         f = freqs[orig_idx]
         Log.log("at freq " + str(np.round(f/10**9,2)) + "GHz, updating progress")
-        if t0 is not None:
-            cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, time.time()-t0)
-        else:
-            cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, None)
+        if print_progress:
+            if t0 is not None:
+                cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, time.time()-t0)
+            else:
+                cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, None)
 
         # Log.log("setting new freq on signal gen")
         # supposedly this value will wrap around so I shouldn't get an index-out-of-bounds error when using it to get img
@@ -436,7 +517,7 @@ def sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=
     cam.stop()
     return brightnesses
 
-def sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=None,randomize_freq_order=False) -> npt.NDArray[np.float64]:
+def sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iteration, t0=None,randomize_freq_order=False,print_progress=False) -> npt.NDArray[np.float64]:
     n_freqs = freqs.size
     execution_order = np.random.permutation(n_freqs) if randomize_freq_order else np.arange(n_freqs)
 
@@ -458,10 +539,11 @@ def sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter, iterati
     for j, orig_idx in enumerate(execution_order):
         f = freqs[orig_idx]
         Log.log("at freq " + str(np.round(f/10**9,2)) + "GHz, updating progress")
-        if t0 is not None:
-            cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, time.time()-t0)
-        else:
-            cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, None)
+        if print_progress:
+            if t0 is not None:
+                cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, time.time()-t0)
+            else:
+                cs.print_odmr_progress(iteration * len(freqs) + j, len(freqs) * n_iter, iteration, f, None)
 
         # turn the RF off for some time before the exposure to cool it down
         # cs.enable_sg386(sg, enable=False)

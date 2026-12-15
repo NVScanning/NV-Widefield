@@ -24,30 +24,30 @@ when a postprocessing binning that's >1 is set, it will only save the binned mea
 
 # params
 camera_binning = 1  # built-int pco camera binning, can only be 1,2,4
-post_processing_binning = 2
+post_processing_binning = 4
 focus_point_size = 400  # in physical (unbinned) pixels, diameter of circle of laser point
-focus_point_centre_x, focus_point_centre_y = 1040, 1210  # in pixels, center of the laser point
+focus_point_centre_x, focus_point_centre_y = 980,1130  # in pixels, center of the laser point
 
-exposure_time = 0.05 # in S or None to autoexpose
+exposure_time = 0.01 # in S or None to autoexpose
 
 # center_x, center_y, width_x, width_y = 1024,900,128,1536
 
 # TODO: maybe make use of 2D-gaussian to determine centre of focus point automatically
-n_windows_per_point = 5  # n readouts to increase certainty without overexposing
+n_windows_per_point = 3  # n readouts to increase certainty without overexposing
 amp_dbm = -10  # from -30 to -10 work, higher gets more contrast but risks RF coupling, Amp at 28V
 dwell = 0.01  # seconds - time between setting a frequency on fn generator and reading value
-n_iter = 20  # integer >=1
+n_iter = 5  # integer >=1
 # frequency parameters
 f_center = 2.87e9  # Hz, generally near 2.87GHz
-span = 0.2e9  # Hz, range of frequencies to sample
-N = 201  # num points in the frequency space to sample
+span = 0.1e9  # Hz, range of frequencies to sample
+N = 101  # num points in the frequency space to sample
 
 max_peaks = 8
 
 randomize_freq_order = False # False to sweep freqs in ascending then descending order, True to randomize each iteration
 
 
-def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None, y_space=None, params={}) -> np.ndarray:
+def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None, y_space=None, params={}, print_progress=False) -> np.ndarray:
     point_duration_s = cam.exposure_time * n_windows
     global exposure_time
     exposure_time = cam.exposure_time
@@ -65,7 +65,7 @@ def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None
         y_space = np.arange(image.shape[0])
 
     # throw out first scan, it's sometimes fucked
-    pci.sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs, min(2, n_windows), 1, 0)
+    pci.sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs, min(2, n_windows), 1, 0, print_progress=print_progress)
     # pci.sweep_freqs_binned_ringBuf(cam, sg, dwell, freqs[::-1], min(2, n_windows), 2,1)
 
     t0 = time.time()
@@ -81,10 +81,10 @@ def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None
         # brightnesses[i,:,:,:] = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter * 2, i * 2, t0)
         # brightnesses[n_iter + i,:,:,:] = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs[::-1], n_windows, n_iter * 2, i * 2 + 1, t0)[:, :,::-1]
 
-        brightnesses_partial = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter * 2, i * 2, t0, randomize_freq_order=randomize_freq_order)
+        brightnesses_partial = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs, n_windows, n_iter * 2, i * 2, t0, randomize_freq_order=randomize_freq_order, print_progress=print_progress)
         brightnesses_result += brightnesses_partial / (n_iter * 2)
 
-        brightnesses_partial = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs[::-1], n_windows, n_iter * 2, i * 2 + 1, t0, randomize_freq_order=randomize_freq_order)[:, :,::-1]
+        brightnesses_partial = pci.sweep_freqs_ringBuf(cam, sg, dwell, freqs[::-1], n_windows, n_iter * 2, i * 2 + 1, t0, randomize_freq_order=randomize_freq_order, print_progress=print_progress)[:, :,::-1]
         brightnesses_result += brightnesses_partial / (n_iter * 2)
 
         if len(params) > 0:
