@@ -5,10 +5,8 @@ import re
 from typing import Any
 
 import numpy as np
-import matplotlib.pyplot as plt
-from numpy import dtype, float64, ndarray
+from numpy import ndarray
 from pco import Camera
-from scipy.optimize import curve_fit
 
 from APT.thorlabs_apt import Motor
 
@@ -16,7 +14,7 @@ sys.path.append(os.path.abspath(".."))
 import connection_setup as cs
 import helper_classes.pco_cam_interface as pci
 import helper_classes.odmr_plotting as oPlot
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 import Debug_files.read_Magnet_line as rml
 import nv_widefield.helper_classes.file_interface as iFile
 

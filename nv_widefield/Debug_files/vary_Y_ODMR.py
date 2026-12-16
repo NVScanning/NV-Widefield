@@ -9,13 +9,11 @@ from numpy import dtype, float64, ndarray
 from pco import Camera
 
 from APT.thorlabs_apt import Motor
-from cw_odmr import Lorentzian_fit
 
 sys.path.append(os.path.abspath(".."))
 import connection_setup as cs
 import helper_classes.pco_cam_interface as pci
-import helper_classes.odmr_plotting as oPlot
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 from scipy.optimize import curve_fit
 import nv_widefield.helper_classes.file_interface as iFile
 import re
@@ -171,7 +169,7 @@ def plot_B_Y_dep(freqs, y_sweep_results):
         if delta_freq == np.nan:
             print(f"Couldn't fit ODMR at y = {y_pos:.4f} mm")
         else:
-            B_Z = delta_freq / (2 * Lorentzian_fit.gamma_e)  # in T
+            B_Z = delta_freq / (2 * Lfit.gamma_e)  # in T
             B_vals.append(B_Z)
             fitted_Ys.append(y_pos)
 

@@ -14,7 +14,7 @@ import nv_setup.connection_setup as cs
 import helper_classes.pco_cam_interface as pci
 import widefield_odmr as wODMR
 import widefield_binned as wbODMR
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 import helper_classes.odmr_plotting as oPlot
 import helper_classes.optimization_plotting as optPlot
 import nv_widefield.helper_classes.file_interface as iFile

@@ -1,15 +1,11 @@
-from typing import Any
-
 import numpy as np
 import time
-
-from numpy import dtype, float64, ndarray
 
 import connection_setup as cs
 import os
 import sys
 # sys.path.append(os.path.abspath("..."))
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 # import nv_widefield.pco_cam_interface as pci
 # import nv_widefield.odmr_plotting as oPlot
 sys.path.append(os.path.abspath(".."))

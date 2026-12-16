@@ -3,7 +3,7 @@ import re
 import numpy as np
 import matplotlib.pyplot as plt
 import datetime
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 
 """
 Code to plot compiled measurements taken for the Fraunhofer collaboration with the OLED-illuminated NV

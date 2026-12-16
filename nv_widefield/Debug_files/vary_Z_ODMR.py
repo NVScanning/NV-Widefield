@@ -13,12 +13,9 @@ from APT.thorlabs_apt import Motor
 sys.path.append(os.path.abspath(".."))
 import connection_setup as cs
 import helper_classes.pco_cam_interface as pci
-import helper_classes.odmr_plotting as oPlot
 import helper_classes.optimization_plotting as optPlot
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 import nv_widefield.helper_classes.file_interface as iFile
-import pco
-
 
 """
 measure ODMRs at a variety of Z values, then plot contrast and SNR as a fn of Z

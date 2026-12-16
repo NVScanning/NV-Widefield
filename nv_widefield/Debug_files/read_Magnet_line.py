@@ -1,12 +1,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
-import os
 from scipy.optimize import curve_fit
 
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
-from cw_odmr import Lorentzian_fit
+import helper_classes.Lorentzian_fit as Lfit
 from vary_Y_ODMR import wire_b_field
-import connection_setup as cs
 import matplotlib.patches as patches
 
 import nv_widefield.helper_classes.file_interface as iFile
@@ -23,21 +20,21 @@ All main params have a comment explaining what it does
 
 
 
-date = "2026-12-10" # YYYY-MM-DD
-time = "17-28-14"
+date = "2026-12-15" # YYYY-MM-DD
+time = "16-08-59"
 # hh-mm_ss
 slice_axis = "x"        # Choose "x" or "y" to slice along that axis
                         # slicing along x, means y is constant (horizontal line)
-region_axis_idx = 50  # int, The specific spatial index that is constant (not slice axis)
+region_axis_idx = 115  # int, The specific spatial index that is constant (not slice axis)
 
-region_start_idx = 30 # int,
-region_end_idx = 70
+region_start_idx = 45 # int,
+region_end_idx = 80
 every_nth_idx = 2 # int >=1
 
 plot_ODMR_fits = False # true to plot the lorentzian fit on top of the ODMR data
 plot_BR_relationship = False # True to plot the Bs determined from outer pair of dips
 fitting_BR = False # True to fit a 1/r B-r relationship to the B determined from ODMRs along this slice (mostly for B from a wire measurements)
-use_offaxis_binning = True # True to add the entire row/column of the non-slice axis to gain SNR in the case of a symmetric measurement, False to use one pixel
+use_offaxis_binning = False # True to add the entire row/column of the non-slice axis to gain SNR in the case of a symmetric measurement, False to use one pixel
 fixed_B = False # True to have a set B offset, False to let it autofit
 plot_Vline = False # True to plot vertical lines for the dip-centers on the first ODMR
 plot_dip_centers = False # True to plot red dots at the dip-centers of the fitted ODMR
@@ -45,7 +42,7 @@ plot_dip_centers = False # True to plot red dots at the dip-centers of the fitte
 max_peaks = 4 # limit the autofit code to get max_peaks dips
 labelled_dip_idx = -1 # which dip to use for the dip-r relationship graph
 
-offset = 0.005 # vertical space between adjacent ODMRs
+offset = 0.01 # vertical space between adjacent ODMRs
 I_applied = 2e-3 # current applied when fitting 1/r relationship of B from current in a wire
 b_offset = 1.6e-3
 
@@ -348,8 +345,8 @@ def plot_odmrs(freqs, sweep_results, fixed_axis_val, start_idx, end_idx):
                 fitted_axis_positions.append(axis_pos)
                 dip_centers_ghz.append(dip_Freqs[labelled_dip_idx])
                 udip_centers.append(udip_Freqs[labelled_dip_idx])
-                B_fitted.append(delta_freq / (2 * Lorentzian_fit.gamma_e))
-                uB_fitted.append(udelta_freq / (2 * Lorentzian_fit.gamma_e))
+                B_fitted.append(delta_freq / (2 * Lfit.gamma_e))
+                uB_fitted.append(udelta_freq / (2 * Lfit.gamma_e))
 
             except Exception as fit_error:
                 # Catch fitting failures gracefully to avoid halting the full spatial sweep

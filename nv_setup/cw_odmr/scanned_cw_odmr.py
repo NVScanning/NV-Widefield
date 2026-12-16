@@ -28,17 +28,13 @@
 
 from qm import QuantumMachinesManager
 from config import *
-import matplotlib.pyplot as plt
 import time
-import datetime
-from pathlib import Path
 
 import connection_setup as cs
-import Lorentzian_fit as Lfit
+import nv_setup.cw_odmr.Lorentzian_fit as Lfit
 import QUA_interface as QUAi
-from cw_odmr import Lorentzian_fit
 
-sys.path.append(os.path.abspath("..."))
+# sys.path.append(os.path.abspath("..."))
 import nv_widefield.helper_classes.odmr_plotting as oPlot
 import nv_widefield.helper_classes.file_interface as iFile
 
@@ -95,7 +91,7 @@ def measure_all_points(sg, job, x_motor, y_motor, x_points, y_points, freqs, dwe
                     seen+=1
                 kcps_overall[i,x_ind,y_ind,:]=np.array(kcps)
                 delta_freq = Lfit.odmr_to_delta_freq(np.array(kcps)  , freqs) # in GHz
-                B_Z = delta_freq / (2 * Lorentzian_fit.gamma_e) # in T
+                B_Z = delta_freq / (2 * Lfit.gamma_e) # in T
                 B_Z_overall[i,x_ind,y_ind]=B_Z
                 if delta_freq == np.nan:
                     # had problem fitting

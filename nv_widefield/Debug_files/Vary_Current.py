@@ -1,37 +1,36 @@
-import os
-import sys
+# import os
+# import sys
 import time
 
 import numpy as np
 import matplotlib.pyplot as plt
-from zmq import zmq_version
 
-sys.path.append(os.path.abspath(".."))
+# sys.path.append(os.path.abspath(".."))
 from nv_setup import connection_setup as cs
 import nv_widefield.helper_classes.pco_cam_interface as pci
 import nv_widefield.widefield_odmr as wf_odmr
 import helper_classes.Keithley_SourceMeter as k2450
 import nv_widefield.helper_classes.file_interface as iFile
 import helper_classes.odmr_plotting as oPlot
-import nv_setup.cw_odmr.Lorentzian_fit as Lfit
+import helper_classes.Lorentzian_fit as Lfit
 
 import multiprocessing as mp
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-f_center = 2.87e9
-span = 0.2e9
-N_freqs = 201
-dwell = 0.01
-n_windows_per_point = 10
-n_iter = 10
-amp_dbm = -10.0
+f_center = 2.87e9  # Hz, generally near 2.87GHz
+span = 0.2e9  # Hz, range of frequencies to sample
+N_freqs = 201  # num points in the frequency space to sample
+dwell = 0.01  # seconds - time between setting a frequency on fn generator and reading value
+n_windows_per_point = 10 # n readouts to increase certainty without overexposing
+n_iter = 10 # integer >=1, repeat up and down sweep n_iter times
+amp_dbm = -10.0 # from -30 to -10 work, set ZHL-2W Amp power supply to 28V, higher gets more contrast but risks RF coupling
 
-binning_amount = 1
+binning_amount = 1  # built-int pco camera binning, can only be 1,2,4
 post_processing_binning = 4
-focus_point_size = 600
-focus_point_centre_x, focus_point_centre_y = 980,1130
-exposure_time = 0.01
+focus_point_size = 600  # in physical (unbinned) pixels, diameter of circle of laser point
+focus_point_centre_x, focus_point_centre_y = 980,1130  # in pixels, center of the laser point
+exposure_time = 0.01 # in S or None to autoexpose
 
 max_peaks = 8
 
@@ -44,16 +43,20 @@ current_dwell = 60
 
 
 autofocus_cam = True #bool, True to autofucus before each widefield measurement
-z_min= 2.71 # mm, min range for autofocus region
-z_max= 2.72 # mm, max range for autofocus region
+z_min= 2.715 # mm, min range for autofocus region
+z_max= 2.725 # mm, max range for autofocus region
 
 def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None, y_space=None, params={}, z_min=0, z_max=8):
     # print("connecting to Z motor:")
     z_motor, _ = cs.connect_motor(cs.z_mID)
     print("autofocusing camera:")
-    z_best, curve = pci.autofocus(cam, z_motor, z_min, z_max, n_avg=1, settle_s=1, plot=True)
-    print(f"optimal Z found at z={z_best}mm")
-    return wf_odmr.measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter, x_space, y_space,params, print_progress=False), z_best
+    try:
+        z_best, curve = pci.autofocus(cam, z_motor, z_min, z_max, n_avg=1, settle_s=1, plot=True)
+    except RuntimeError as e:
+        print("Autofocusing threw", e, ", trying wider Z range to autofocus on")
+        z_best, curve = pci.autofocus(cam, z_motor, z_min-0.01, z_max+0.01, n_avg=1, settle_s=1, plot=True)
+    print(f"optimal Z found at z={z_best:.3f}mm")
+    return (*wf_odmr.measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter, x_space, y_space,params, print_progress=False), z_best)
 
 
 def plot_resistance_vs_current(currents_a: list[float], resistances_ohm: list[float]):
@@ -129,16 +132,17 @@ def main():
                 "resistance (Ohm)": resistance,
             }
             if autofocus_cam:
+                global z_min
+                global z_max
                 counts_2D, path, z_best = pci.run_odmr_measurement(
                     (roi, binning_amount, exposure_time),
                     amp_dbm,
                     measure_odmr,
                     (freqs, dwell, n_windows_per_point, n_iter, x_space, y_space, params, z_min,z_max),
                 )
-                global z_min
-                global z_max
-                z_min = z_best-0.01
-                z_max = z_best+0.01
+                print(f"before measurement, had z_min={z_min:.3f}, z_max={z_max:.3f}")
+                update_z_range(z_best)
+                print(f"after measurement, updated z_min={z_min:.3f}, z_max={z_max:.3f}")
             else:
                 counts_2D, path = pci.run_odmr_measurement(
                     (roi, binning_amount, exposure_time),
@@ -172,6 +176,14 @@ def main():
     pool.shutdown()
 
     plot_resistance_vs_current(recorded_currents_a, recorded_resistances)
+
+
+def update_z_range(z_best):
+    global z_min
+    global z_max
+    z_min = z_best - 0.005
+    z_max = z_best + 0.005
+
 
 # def main():
 #     _, _, freqs = cs.calc_sweep_range(f_center, span, N_freqs)

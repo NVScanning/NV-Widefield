@@ -1,12 +1,9 @@
-import time
-
 import matplotlib.pyplot as plt
-import matplotlib
 import numpy as np
 from numpy import dtype, float64, ndarray
 from typing import Any
 
-import nv_setup.cw_odmr.Lorentzian_fit as lFit
+import helper_classes.Lorentzian_fit as lFit
 
 """
 Lots of plotting code gets used in various placed, but is all quite similar, so has been

@@ -3,11 +3,21 @@ import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
 from scipy.signal import find_peaks, peak_widths
 
-# filename = 'odmr_LSR_20260128_202709_B4_iter5_P-12.0dBm.npz'
-# data = np.load(filename)
-#
-# freqs = data["freqs"] / 1e9         # GHz
-# lockin_vals = data["signal_raw"] * 1000   # mV
+
+"""
+This is kinda useless code, as it fits a lorentzian to a specific lock-in measurement, which can be specified in the
+filename below. I say useless, because in nv_widefield/helper_classes/read_odmr there is a more flexible version of 
+reading an ODMR file and fitting a lorentzian to it. Additionally, with lock-in, such as FM, a pure lorentzian is not 
+what's fitted and rather you need a derivative of a lorentzian. 
+
+"""
+
+
+filename = 'odmr_LSR_20260128_202709_B4_iter5_P-12.0dBm.npz'
+data = np.load(filename)
+
+freqs = data["freqs"] / 1e9         # GHz
+lockin_vals = data["signal_raw"] * 1000   # mV
 
 # ============================
 # Fitting helper functions

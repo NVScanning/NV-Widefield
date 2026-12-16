@@ -1,31 +1,18 @@
-from typing import Any
-
-import qm
-from numpy import dtype, float64, ndarray
 from qm import QuantumMachinesManager
-from qm.qua import *
 from config import *
-from qualang_tools.plot import interrupt_on_close
 
 import time
-from tqdm import tqdm
-import os
 import numpy as np
-import pyvisa
-import datetime
 import os
-from pathlib import Path
-
-import matplotlib.pyplot as plt
 
 import sys
-sys.path.append(os.path.abspath(".."))
+# sys.path.append(os.path.abspath(".."))
 import connection_setup as cs
-sys.path.append(os.path.abspath("..."))
-import nv_widefield.helper_classes.odmr_plotting as oPlot
+# sys.path.append(os.path.abspath("..."))
+import nv_setup.cw_odmr.odmr_plotting as oPlot
 import nv_widefield.helper_classes.file_interface as iFile
 
-import Lorentzian_fit as Lfit
+import nv_setup.cw_odmr.Lorentzian_fit as Lfit
 import QUA_interface as QUAi
 
 """
