@@ -930,13 +930,13 @@ def counts_to_SNR_contrast_init_params(x_points, y_points, counts_2D, freqs, max
 
 # shot noise limited:
 def compute_shot_noise_sensitivity_norm(
-    fwhm_hz: np.ndarray | float,
+    fwhm_ghz: np.ndarray | float,
     contrast: np.ndarray | float,
     norm_counts: np.ndarray,
     n_windows_per_point: int,
     n_iter:int
 ) -> np.ndarray:
-    fwhm = np.asarray(fwhm_hz, dtype=float)
+    fwhm = np.asarray(fwhm_ghz, dtype=float)
     c = np.asarray(contrast, dtype=float)
     arr = np.asarray(norm_counts, dtype=float)
 
@@ -946,13 +946,13 @@ def compute_shot_noise_sensitivity_norm(
         raise ValueError("n_freqs and n_windows_per_point must be positive.")
 
     count_rate_cps = norm_sum / denom_windows
-    denom = (3.0 * np.sqrt(3.0) / 4.0) * gamma_e*1e9 * np.abs(c) * np.sqrt(np.maximum(count_rate_cps, 0.0))
+    denom = (3.0 * np.sqrt(3.0) / 4.0) * gamma_e * np.abs(c) * np.sqrt(np.maximum(count_rate_cps, 0.0))
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(denom > 0.0, fwhm / denom, np.nan)
 
 # laser noise limited:
 def compute_laser_noise_sensitivity_norm(
-    fwhm_hz: np.ndarray | float,
+    fwhm_ghz: np.ndarray | float,
     contrast: np.ndarray | float,
     norm_counts: np.ndarray,
     t_eff_s: float,
@@ -963,26 +963,24 @@ def compute_laser_noise_sensitivity_norm(
         norm_counts,
         0.65,
         0.8)
-    fwhm = np.asarray(fwhm_hz, dtype=float)
+    fwhm = np.asarray(fwhm_ghz, dtype=float)
     c = np.asarray(contrast, dtype=float)
     arr = np.asarray(norm_counts, dtype=float)
 
     if t_eff_s <= 0:
         raise ValueError("t_eff_s must be positive.")
 
+    # rho_rin = np.sqrt(120)*(0.059/177.3) # measured from one-time direct laser power
     if rin_per_sqrt_hz is not None:
         rho_rin = np.asarray(rin_per_sqrt_hz, dtype=float)
     else:
         spec = arr[..., baseline_mask] if baseline_mask is not None else arr
-        mean_i = np.mean(spec, axis=-1)
-        diff_std = (
-            np.std(np.diff(spec, axis=-1), axis=-1, ddof=1) / np.sqrt(2.0)
-            if spec.shape[-1] > 1
-            else np.std(spec, axis=-1, ddof=1)
-        )
-        frac_noise = np.where(mean_i > 0, diff_std / mean_i, np.nan)
-        rho_rin = frac_noise * np.sqrt(float(t_eff_s))
+        mean_i = np.mean(spec)
+        std_i = np.std(spec)
+        rho_rin = np.sqrt(t_eff_s)*(std_i / mean_i)
+    sensitivities = fwhm * 3*np.sqrt(3)/8 * rho_rin / gamma_e / np.abs(c)
+    return sensitivities
 
-    denom = (8.0 / (3.0 * np.sqrt(3.0))) * gamma_e*1e9 * np.abs(c) * rho_rin
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(denom > 0.0, fwhm / denom, np.nan)
+    # denom = (8.0 / (3.0 * np.sqrt(3.0))) * gamma_e*1e9 * np.abs(c) * rho_rin
+    # with np.errstate(divide="ignore", invalid="ignore"):
+    #     return np.where(denom > 0.0, fwhm / denom, np.nan)

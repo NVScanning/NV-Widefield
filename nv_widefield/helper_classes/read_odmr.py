@@ -37,8 +37,8 @@ it's possible there were mistakes in the code, so be aware of where things are s
 """
 
 # Params to change
-date = "2026-12-15" # YYYY-MM-DD
-time = "14-04-13"   # hh-mm_ss
+date = "2026-12-10" # YYYY-MM-DD
+time = "16-43-25"   # hh-mm_ss
 max_peaks = 8
 fft_point_measurement = False # when reading a point ODMR, if True then perform an FFT of it
 subtract_blurred_ODMR = False # when reading a point ODMR, if True then subtract a gaussian blurred
@@ -184,21 +184,26 @@ def handle_point_ODMR(date, time):
                 baseline_mask &= np.abs(freqs_ghz - f0) > 2.0 * fw
 
         sensitivity = Lfit.compute_laser_noise_sensitivity_norm(
-            np.asarray(FWHMs) * 1e9,
+            np.asarray(FWHMs),
             contrasts,
             counts,
             t_eff_s=t_eff,
             rin_per_sqrt_hz=None,
             baseline_mask=baseline_mask,
         )
-        shot_sensitivity = Lfit.compute_shot_noise_sensitivity_norm(
-            np.asarray(FWHMs) * 1e9,
-            contrasts,
-            counts,
-            params['n_windows_per_point'],
-            params['n_iter'])
-        print("Calculated a sensitivity of:", sensitivity, "T/sqrt(Hz)")
-        print("Calculated a shot-limited sensitivity of:", shot_sensitivity, "T/sqrt(Hz)")
+        sens_str = ", ".join(f"{val * 1e6:.3g}" for val in np.atleast_1d(sensitivity))
+        overall_sensitivity = (1.0 / np.sqrt(np.nansum(1.0 / np.asarray(sensitivity) ** 2)))
+        print(f"Calculated a sensitivity of: {sens_str} uT/sqrt(Hz), overall sensitivity: {overall_sensitivity*1e6:.3f} uT/sqrt(Hz)")
+
+        # shot_sensitivity = Lfit.compute_shot_noise_sensitivity_norm(
+        #     np.asarray(FWHMs),
+        #     contrasts,
+        #     counts,
+        #     params['n_windows_per_point'],
+        #     params['n_iter'])
+        # shot_str = ", ".join(f"{val * 1e6:.3g}" for val in np.atleast_1d(shot_sensitivity))
+        # print(f"Calculated a shot-limited sensitivity of: {shot_str} uT/sqrt(Hz)")
+
         # Lfit.print_SNR(snrs, dip_Freqs)
         Lfit.print_contrast_snr_FWHM(contrasts, snrs, FWHMs, dip_Freqs)
         oPlot.plot_fitted_data(freqs / 10 ** 9, counts_norm, fitted_norm)
@@ -374,14 +379,18 @@ def widefield_user_interaction_loop(B_Z_overall: ndarray[tuple[int, int], dtype[
                             baseline_mask &= np.abs(freqs_ghz - f0) > 2.0 * fw
 
                     sensitivity = Lfit.compute_laser_noise_sensitivity_norm(
-                        FWHMs * 1e9,
+                        np.asarray(FWHMs),
                         contrasts,
-                        counts_norm,
+                        counts,
                         t_eff_s=t_eff,
                         rin_per_sqrt_hz=None,
                         baseline_mask=baseline_mask,
                     )
-                    print("Calculated a sensitivity of:", sensitivity, "T/sqrt(Hz)")
+                    sens_str = ", ".join(f"{val * 1e6:.3g}" for val in np.atleast_1d(sensitivity))
+                    overall_sensitivity = (1.0 / np.sqrt(np.nansum(1.0 / np.asarray(sensitivity) ** 2)))
+                    print(
+                        f"Calculated a sensitivity of: {sens_str} uT/sqrt(Hz), overall sensitivity: {overall_sensitivity*1e6:.3f} uT/sqrt(Hz)")
+
 
                     oPlot.plot_odmr(freqs, counts, "raw ODMR data for (x,y)={},{}".format(x_ind, y_ind))
                     oPlot.plot_fitted_data(freqs / 10 ** 9, counts_norm, fitted_norm, popt)
