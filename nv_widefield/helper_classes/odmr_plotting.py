@@ -73,7 +73,7 @@ def plot_odmr_fft(plot_freqs, plot_mag):
     plt.show()
 
 
-def plot_magnet_image(x_points, y_points, B_Z_overall, title=""):
+def plot_magnet_image(x_points, y_points, B_Z_overall, title="", Brange = None):
     # x_points, y_points in mm
     # B_Z in T
 
@@ -83,7 +83,11 @@ def plot_magnet_image(x_points, y_points, B_Z_overall, title=""):
     cmap.set_bad('white',1.)
     # cmap = plt.cm.bwm
     # cmap.set_bad('black',1.)
-    mesh = plt.pcolormesh(x_points*1000, y_points*1000, B_Z_overall*1000, shading='nearest', cmap=cmap)
+    if Brange is not None:
+        vmin, vmax = Brange
+        mesh = plt.pcolormesh(x_points*1000, y_points*1000, B_Z_overall*1000, shading='nearest', cmap=cmap, vmin=vmin, vmax=vmax)
+    else:
+        mesh = plt.pcolormesh(x_points * 1000, y_points * 1000, B_Z_overall * 1000, shading='nearest', cmap=cmap)
 
     # plt.gca().invert_yaxis()
 

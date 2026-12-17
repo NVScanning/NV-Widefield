@@ -80,6 +80,7 @@ def _peak_position(zs, ms):
 
 def autofocus(cam, motor, z_min, z_max, n_coarse=9, n_fine=7, n_avg=3,
               settle_s=0.3, backlash=None, min_contrast=1.2, plot=False):
+    print(f"Attempting to autofocus in between z={z_min:.4f} and {z_max:.4f}mm")
     if not (0 <= z_min < z_max <= 8):
         raise ValueError(f"Z range must satisfy {0} <= z_min < z_max <= {8}")
     if backlash is None:
