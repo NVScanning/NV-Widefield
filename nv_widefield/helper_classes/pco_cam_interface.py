@@ -116,8 +116,12 @@ def autofocus(cam, motor, z_min, z_max, n_coarse=9, n_fine=7, n_avg=3,
         plt.axvline(z_best, color="r")
         plt.xlabel("Z (mm)")
         plt.ylabel("focus metric")
+        plt.title("Autofocus metric as a function of Z")
         plt.legend()
         plt.show()
+
+        img = read_image(cam, 1)
+        plot_image(image=img, title="Image after having autofocused")
     return z_best, (np.concatenate([zs_c, zs_f]), np.concatenate([ms_c, ms_f]))
 
 

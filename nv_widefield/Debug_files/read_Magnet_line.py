@@ -20,18 +20,18 @@ All main params have a comment explaining what it does
 
 
 
-date = "2026-12-15" # YYYY-MM-DD
-time = "16-08-59"
+date = "2026-12-17" # YYYY-MM-DD
+time = "13-25-58"
 # hh-mm_ss
 slice_axis = "x"        # Choose "x" or "y" to slice along that axis
                         # slicing along x, means y is constant (horizontal line)
-region_axis_idx = 115  # int, The specific spatial index that is constant (not slice axis)
+region_axis_idx = 30  # int, The specific spatial index that is constant (not slice axis)
 
-region_start_idx = 45 # int,
+region_start_idx = 20 # int,
 region_end_idx = 80
-every_nth_idx = 2 # int >=1
+every_nth_idx = 3 # int >=1
 
-plot_ODMR_fits = False # true to plot the lorentzian fit on top of the ODMR data
+plot_ODMR_fits = True # true to plot the lorentzian fit on top of the ODMR data
 plot_BR_relationship = False # True to plot the Bs determined from outer pair of dips
 fitting_BR = False # True to fit a 1/r B-r relationship to the B determined from ODMRs along this slice (mostly for B from a wire measurements)
 use_offaxis_binning = False # True to add the entire row/column of the non-slice axis to gain SNR in the case of a symmetric measurement, False to use one pixel
@@ -42,7 +42,7 @@ plot_dip_centers = False # True to plot red dots at the dip-centers of the fitte
 max_peaks = 4 # limit the autofit code to get max_peaks dips
 labelled_dip_idx = -1 # which dip to use for the dip-r relationship graph
 
-offset = 0.01 # vertical space between adjacent ODMRs
+offset = 0.002 # vertical space between adjacent ODMRs
 I_applied = 2e-3 # current applied when fitting 1/r relationship of B from current in a wire
 b_offset = 1.6e-3
 

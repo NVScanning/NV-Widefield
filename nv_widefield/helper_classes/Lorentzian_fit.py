@@ -37,8 +37,8 @@ gamma_e = 28.02 #GHz/T linear term in zeeman splitting for NV centres
 
 
 # params
-dip_range = (2.85, 2.89) # GHz
-brightness_factor = 0.1 # unitless, 0<_<1, proportion of max brightness, below which pixels are automatically ignored
+dip_range = (2.80, 2.94) # GHz
+brightness_factor = 0.05 # unitless, 0<_<1, proportion of max brightness, below which pixels are automatically ignored
 fine_sigma_GHz = 0.0003 # sigma for gaussian blur in GHz
 dip_separation_Ghz = 0.006 # minimal separation between autofitted dips in GHz
 d2_prominence_factor = 0.15 # factor for the minimal prominence of a dip of ODMR 2nd derivative

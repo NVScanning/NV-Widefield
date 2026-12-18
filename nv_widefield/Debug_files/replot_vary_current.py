@@ -19,8 +19,8 @@ MEASURE_RE = re.compile(r"measuring ODMR with")
 QUOTES = "'\"\u2018\u2019\u201c\u201d"
 
 # PARAMS:
-txt_path = "C:\\Users\\NVCFM\\Desktop\\NVCFM Data\\2026-12-16\\Current_Sweep_50mA.txt"
-gif_path = "C:\\Users\\NVCFM\\Desktop\\NVCFM Data\\2026-12-16\\Current_Sweep_50mA.gif"
+txt_path = "C:\\Users\\NVCFM\\Desktop\\NVCFM Data\\2026-12-17\\Current_Sweep_50mA.txt"
+gif_path = "C:\\Users\\NVCFM\\Desktop\\NVCFM Data\\2026-12-17\\Current_Sweep_50mA.gif"
 
 def read_log(path):
     raw = path.read_bytes()
@@ -96,7 +96,7 @@ def draw_frame(m, title, lo, hi):
     fig, ax = plt.subplots(figsize=(7, 6), dpi=100)
     mesh = ax.pcolormesh(m["x"] * m["scale"], m["y"] * m["scale"], m["B"],
                          shading="nearest", cmap=cmap, vmin=lo, vmax=hi)
-    fig.colorbar(mesh, ax=ax, extend="both", label=r"$\partial$ B (mT)")
+    fig.colorbar(mesh, ax=ax, extend="both", label=r"|$\partial$B| (mT)")
     ax.set_aspect("equal")
     ax.set_xlabel(f"x space ({m['unit']})")
     ax.set_ylabel(f"y space ({m['unit']})")

@@ -19,11 +19,11 @@ import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 f_center = 2.87e9  # Hz, generally near 2.87GHz
-span = 0.2e9  # Hz, range of frequencies to sample
-N_freqs = 201  # num points in the frequency space to sample
+span = 0.3e9  # Hz, range of frequencies to sample
+N_freqs = 301  # num points in the frequency space to sample
 dwell = 0.01  # seconds - time between setting a frequency on fn generator and reading value
-n_windows_per_point = 10 # n readouts to increase certainty without overexposing
-n_iter = 10 # integer >=1, repeat up and down sweep n_iter times
+n_windows_per_point = 20 # n readouts to increase certainty without overexposing
+n_iter = 20 # integer >=1, repeat up and down sweep n_iter times
 amp_dbm = -10.0 # from -30 to -10 work, set ZHL-2W Amp power supply to 28V, higher gets more contrast but risks RF coupling
 
 binning_amount = 1  # built-int pco camera binning, can only be 1,2,4
@@ -34,7 +34,7 @@ exposure_time = 0.005 # in S or None to autoexpose
 
 max_peaks = 8
 
-currents_ma_measure = np.array([0.0,5.0,10.0,20.0,30.0,40.0,50.0])
+currents_ma_measure = np.array([0.0,5.0,10.0,15.0,20.0,25.0,30.0,35.0,40.0,45.0,50.0])
 # currents_ma_measure = np.array([0.0,20.0])
 
 currents_ma = np.arange(np.amin(currents_ma_measure),np.amax(currents_ma_measure)+1.0, 1.0)
@@ -51,10 +51,10 @@ def measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter: int = 1, x_space=None
     z_motor, _ = cs.connect_motor(cs.z_mID)
     print("autofocusing camera:")
     try:
-        z_best, curve = pci.autofocus(cam, z_motor, z_min, z_max, n_avg=1, settle_s=1, plot=True)
+        z_best, _ = pci.autofocus(cam, z_motor, z_min, z_max, n_avg=1, settle_s=1, plot=True)
     except RuntimeError as e:
         print("Autofocusing threw", e, ", trying wider Z range to autofocus on")
-        z_best, curve = pci.autofocus(cam, z_motor, z_min-0.01, z_max+0.01, n_avg=1, settle_s=1, plot=True)
+        z_best, _ = pci.autofocus(cam, z_motor, z_min-0.01, z_max+0.01, n_avg=1, settle_s=1, plot=True)
     print(f"optimal Z found at z={z_best:.3f}mm")
     return (*wf_odmr.measure_odmr(cam, sg, freqs, dwell, n_windows, n_iter, x_space, y_space,params, print_progress=False), z_best)
 
@@ -86,7 +86,7 @@ def main():
     print("connecting to SourceMeter")
     smu = k2450.connect_keithley_2450()
     prev_resistance = None
-    v_range = 0.5
+    v_range = 0.5 # V, must be enough to handle first non-zero current (normally 1mA)
     recorded_currents_a, recorded_resistances = [], []
     pending = []
     n_workers = max(1, (os.cpu_count() or 4) - 2)
@@ -97,7 +97,9 @@ def main():
         for i_ma in currents_ma:
             i_a = float(i_ma) * 1e-3
             if prev_resistance is not None:
+                # print("before updating voltage range, it was", v_range)
                 v_range = 1.1 * abs(prev_resistance) * i_a
+                # print("updating voltage range to", v_range)
 
             k2450.apply_current_bias(smu, i_applied=i_a, v_range=v_range)
             time.sleep(current_dwell)
@@ -105,7 +107,8 @@ def main():
             if prev_resistance is not None and resistance > resistance_jump_factor * prev_resistance:
                 print(f"Stopping early at I = {i_ma:.1f} mA: R = {resistance:.4f} Ohm")
                 break
-            prev_resistance = resistance
+            if np.isfinite(resistance):
+                prev_resistance = resistance
             recorded_currents_a.append(i_a)
             recorded_resistances.append(resistance)
             print(f"I = {i_ma:.1f} mA | V_range = {v_range:.4f} V | R = {resistance:.1f} Ohm")
@@ -189,8 +192,8 @@ def main():
 def update_z_range(z_best):
     global z_min
     global z_max
-    z_min = z_best - 0.005
-    z_max = z_best + 0.005
+    z_min = z_best - 0.01
+    z_max = z_best + 0.01
 
 
 

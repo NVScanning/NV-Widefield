@@ -37,8 +37,8 @@ it's possible there were mistakes in the code, so be aware of where things are s
 """
 
 # Params to change
-date = "2026-12-10" # YYYY-MM-DD
-time = "16-43-25"   # hh-mm_ss
+date = "2026-12-17" # YYYY-MM-DD
+time = "13-25-58"   # hh-mm_ss
 max_peaks = 8
 fft_point_measurement = False # when reading a point ODMR, if True then perform an FFT of it
 subtract_blurred_ODMR = False # when reading a point ODMR, if True then subtract a gaussian blurred
