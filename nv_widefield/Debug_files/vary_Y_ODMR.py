@@ -221,7 +221,7 @@ def plot_B_Y_dep(freqs, y_sweep_results):
             print(f"[Warning] 1/r Curve fit failed: {fit_err}")
 
     plt.xlabel("y position [mm]", fontsize=12)
-    plt.ylabel(r"$\partial$B [T]", fontsize=12)
+    plt.ylabel(r"|$\partial$B| [T]", fontsize=12)
     plt.title("B field dependence on position relative to wire", fontsize=14)
     plt.grid(True, linestyle="--", alpha=0.6)
     plt.legend(loc="best", frameon=True, shadow=True)

@@ -91,7 +91,7 @@ def plot_magnet_image(x_points, y_points, B_Z_overall, title="", Brange = None):
 
     # plt.gca().invert_yaxis()
 
-    plt.colorbar(mesh, label=r'$\partial$ B (mT)')
+    plt.colorbar(mesh, label=r'|$\partial$B| (mT)')
     plt.xlabel(r'x space ($\mu$m)')
     plt.ylabel(r'y space ($\mu$m)')
     if title != "":
